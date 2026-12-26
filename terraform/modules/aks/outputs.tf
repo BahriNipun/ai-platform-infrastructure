@@ -1,3 +1,7 @@
+output "cluster_id" {
+  value = azurerm_kubernetes_cluster.dev.id
+}
+
 output "contract" {
   value = {
     cluster_name          = azurerm_kubernetes_cluster.dev.name

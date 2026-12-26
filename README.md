@@ -17,6 +17,14 @@ Use the [Azure DevOps setup guide](docs/setup.md) to configure the shared `sc-de
 
 Stopping AKS leaves billable resources in place. See [shutdown and session expiry](docs/lifecycle.md), [costs and teardown](docs/provisioning.md), [architecture](docs/foundation.md) and [requirements](REQUIREMENTS.md).
 
+## Flux v2 GitOps
+
+The infrastructure pipeline installs the Azure Flux extension and configures reconciliation from [gitops/dev](gitops/dev) on `main`. The source and target namespace are set in [variables.yml](environments/dev/variables.yml). Keep secrets out of this public repository.
+
+Before applying, make sure `Microsoft.KubernetesConfiguration` is registered and the GitOps directory is on the remote branch. Run `terraform-infra` with `plan`, review the extension and configuration, then run `apply`. No separate bootstrap pipeline is needed for Flux.
+
+Check the AKS GitOps configuration named `platform` for compliance and run `kubectl -n platform-gitops get configmap gitops-bootstrap -o yaml`. The expected value of `data.environment` is `dev`. Reconciliation is limited to that namespace. Removing a manifest from Git does not delete the live object because pruning is disabled.
+
 ## Validate locally
 
 CI checks formatting, backend settings and Terraform configuration. Bootstrap and infrastructure deployments run `terraform validate` after initializing their respective roots.

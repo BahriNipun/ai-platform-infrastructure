@@ -49,12 +49,12 @@ Bootstrap starts with local state on a secured runner. The first bootstrap apply
 
 ```powershell
 # First migration from the repository root
-./terraform/Write-BackendConfig.ps1 -Target bootstrap
+./pipelines/scripts/Write-BackendConfig.ps1 -Target bootstrap
 terraform -chdir=terraform/bootstrap init -migrate-state -lockfile=readonly
 terraform -chdir=terraform/bootstrap state list
 
 # Separate dev job
-./terraform/Write-BackendConfig.ps1 -Target dev
+./pipelines/scripts/Write-BackendConfig.ps1 -Target dev
 terraform -chdir=terraform/platform init -backend-config=dev.tfbackend -lockfile=readonly
 ```
 

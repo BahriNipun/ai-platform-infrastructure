@@ -9,7 +9,7 @@ steps:
   - pwsh: |
       $ErrorActionPreference = 'Stop'
       $PSNativeCommandUseErrorActionPreference = $true
-      ./terraform/Write-BackendConfig.ps1 -Target bootstrap -CheckOnly
+      ./pipelines/scripts/Write-BackendConfig.ps1 -Target bootstrap -CheckOnly
       terraform -chdir=terraform/bootstrap init -backend=false -input=false -lockfile=readonly
       terraform -chdir=terraform/bootstrap validate
     displayName: Validate bootstrap configuration

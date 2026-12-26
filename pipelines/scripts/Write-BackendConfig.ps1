@@ -10,8 +10,11 @@ param(
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 
-# Evaluate YAML in the parent directory without initializing either backend.
-$dir = Join-Path $PSScriptRoot '../environments'
+$repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$terraformRoot = Join-Path $repoRoot 'terraform'
+
+# Read the shared configuration without initializing either backend.
+$dir = Join-Path $repoRoot 'environments'
 $expression = 'jsonencode(yamldecode(yamldecode(file("dev/variables.yml")).variables.infrastructure).state)'
 $state = $expression | terraform "-chdir=$dir" console -no-color |
     ConvertFrom-Json | ConvertFrom-Json
@@ -37,11 +40,11 @@ $lines = foreach ($item in $config.GetEnumerator()) {
 if ($CheckOnly) { return }
 
 if ($bootstrap) {
-    $file = Join-Path $PSScriptRoot 'bootstrap/backend.generated.tf'
+    $file = Join-Path $terraformRoot 'bootstrap/backend.generated.tf'
     @('terraform {', '  backend "azurerm" {') +
         @($lines | ForEach-Object { "    $_" }) +
         @('    use_azuread_auth = true', '  }', '}') | Set-Content -LiteralPath $file
-    terraform "-chdir=$PSScriptRoot/bootstrap" fmt backend.generated.tf
+    terraform "-chdir=$terraformRoot/bootstrap" fmt backend.generated.tf
 } else {
-    $lines | Set-Content -LiteralPath (Join-Path $PSScriptRoot 'platform/dev.tfbackend')
+    $lines | Set-Content -LiteralPath (Join-Path $terraformRoot 'platform/dev.tfbackend')
 }

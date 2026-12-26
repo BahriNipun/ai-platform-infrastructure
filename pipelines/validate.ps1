@@ -12,8 +12,8 @@ try {
     } finally {
         Pop-Location
     }
-    ./terraform/Write-BackendConfig.ps1 -Target bootstrap -CheckOnly
-    ./terraform/Write-BackendConfig.ps1 -Target dev -CheckOnly
+    ./pipelines/scripts/Write-BackendConfig.ps1 -Target bootstrap -CheckOnly
+    ./pipelines/scripts/Write-BackendConfig.ps1 -Target dev -CheckOnly
     terraform fmt -check -diff -recursive terraform
     foreach ($root in 'bootstrap', 'modules/aks', 'platform') {
         $path = "-chdir=terraform/$root"

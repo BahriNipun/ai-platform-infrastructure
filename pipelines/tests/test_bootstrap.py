@@ -77,7 +77,9 @@ class Bootstrap(unittest.TestCase):
             boot.mkdir(parents=True)
             for name in ("versions.tf", ".terraform.lock.hcl"):
                 (boot / name).touch()
-            (boot.parent / "Write-BackendConfig.ps1").write_text("param($Target, [switch]$CheckOnly)\nif (!$CheckOnly) { New-Item terraform/bootstrap/backend.generated.tf | Out-Null }")
+            scripts = root / "pipelines/scripts"
+            scripts.mkdir(parents=True)
+            (scripts / "Write-BackendConfig.ps1").write_text("param($Target, [switch]$CheckOnly)\nif (!$CheckOnly) { New-Item terraform/bootstrap/backend.generated.tf | Out-Null }")
             (root / "step.ps1").write_text(f"$scenario = '{scenario}'\n" + MOCKS + validation + "\n" + body)
             result = subprocess.run(["pwsh", "-NoProfile", "-File", "step.ps1"], cwd=root,
                                     text=True, capture_output=True)

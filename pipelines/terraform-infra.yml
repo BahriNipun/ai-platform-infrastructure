@@ -67,13 +67,6 @@ stages:
                   parameters:
                     serviceConnection: ${{ variables.serviceConnection }}
                     workingDirectory: ${{ variables.terraformDirectory }}
-                    displayName: Preflight checks
-                    command: python3 -B "$BUILD_SOURCESDIRECTORY/pipelines/scripts/preflight.py" "${{ parameters.action }}"
-
-                - template: templates/terraform-task.yml
-                  parameters:
-                    serviceConnection: ${{ variables.serviceConnection }}
-                    workingDirectory: ${{ variables.terraformDirectory }}
                     displayName: Terraform (${{ parameters.action }})
                     ${{ if eq(parameters.action, 'plan') }}:
                       command: terraform plan -lock-timeout=2m

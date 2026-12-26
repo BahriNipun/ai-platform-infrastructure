@@ -23,7 +23,7 @@ Only infrastructure destroy uses the Include backend checkbox. It defaults to of
 ## Execution order
 
 1. Queue terraform-bootstrap manually. The first apply creates the protected state resource group and storage and migrates local state to the empty bootstrap key using Entra. A repeat run checks the remote inventory, allows creation of the isolated session container as the sole additive upgrade and requires a clean final plan. An existing account with missing state stops the run. Follow the [recovery procedure](setup.md) for interrupted creation.
-2. Run terraform-infra with the default plan action after assigning sc-dev container access. Review the cost artifact, preflight and Terraform console diff. The first plan should show creation of the dev group. A plan-only run never authorizes execution.
+2. Run terraform-infra with the default plan action after assigning sc-dev container access. Review the cost artifact and Terraform plan. The first plan should show creation of the dev group. A plan-only run never authorizes execution.
 3. Select **apply** to run Terraform with automatic approval. Terraform creates a fresh plan and can replace or delete resources. Review **plan** before applying. Start existing clusters before planning or applying updates.
 4. After apply, the pipeline publishes one deployment contract per namespace. Run **plan** again to check for drift. Test image pulls separately during application integration.
 5. Save the build URL, commit, version logs, cost report and plan results. Configure [lifecycle automation](lifecycle.md) and assign a shutdown owner before provisioning.
@@ -41,7 +41,7 @@ The job checks the dev group is absent, any remaining dev state has no resources
 
 ## Node storage and restart checks
 
-Each [Standard_D4ds_v4](https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/general-purpose/ddsv4-series) has 150 GiB of temporary storage. Preflight requires advertised ephemeral OS support and space for the configured 128 GiB disk. Never use node-local files for durable data. Rehydrate models and caches from an approved source and verify integrity and readiness after restart. Before rollout, verify AKS accepts the SKU and disk combination in North Europe, then test stop/start and a cold image pull. Review any existing pool change for replacement before applying.
+Each [Standard_D4ds_v4](https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/general-purpose/ddsv4-series) has 150 GiB of temporary storage. The configured ephemeral OS disk uses 128 GiB. Never use node-local files for durable data. Rehydrate models and caches from an approved source and verify integrity and readiness after restart. Before rollout, verify AKS accepts the SKU and disk combination in North Europe, then test stop/start and a cold image pull. Review any existing pool change for replacement before applying.
 
 ## Interpretation
 

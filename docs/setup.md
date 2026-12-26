@@ -17,7 +17,7 @@ Use one Azure Resource Manager service connection named `sc-dev` for dev. Each A
 
 ### Expected Azure IDs
 
-Set `variables.serviceConnection` to the Azure DevOps service connection name. Keep the nested settings indented under `variables.infrastructure: |`. In that block, set `azure.subscription_id` and `azure.tenant_id` once in [dev variables](../environments/dev/variables.yml). Bootstrap, infrastructure and lifecycle use these reviewed identifiers and reject a different Azure account. No Azure DevOps variables or Library group are needed for these IDs. Keep credentials, tokens and client secrets out of Git. Protect changes to this file through main branch review.
+Set `variables.serviceConnection` to the Azure DevOps service connection name. Keep the nested settings indented under `variables.infrastructure: |`. In that block, set `azure.subscription_id` and `azure.tenant_id` once in [dev variables](../environments/dev/variables.yml). Bootstrap and lifecycle verify the Azure account. The infrastructure provider uses the configured subscription and tenant. No Azure DevOps variables or Library group are needed for these IDs. Keep credentials, tokens and client secrets out of Git. Protect changes to this file through main branch review.
 
 Have a subscription administrator register Microsoft.Storage, Microsoft.Network, Microsoft.Compute, Microsoft.ContainerService, Microsoft.ContainerRegistry and Microsoft.ManagedIdentity.
 
@@ -67,10 +67,10 @@ For recovery freeze jobs, preserve the current blob and version ID, undelete a d
 
 ### Existing groups
 
-Existing groups already tracked at the same Terraform addresses need no migration. A group that exists without matching state stops the pipeline. Inspect the subscription, region and full resource inventory. Recover missing state first. Only for approved adoption of an existing group, use Terraform import in a protected recovery session with the correct root and full ARM resource ID. Import any existing child resources as well. If bootstrap has no remote storage yet, keep its local state on that secured runner through storage creation and migration. Never delete an existing group to bypass the ownership check.
+Existing groups already tracked at the same Terraform addresses need no migration. If a group exists without matching state, stop before applying. Inspect the subscription, region and full resource inventory. Recover missing state first. Only for approved adoption of an existing group, use Terraform import in a protected recovery session with the correct root and full ARM resource ID. Import any existing child resources as well. If bootstrap has no remote storage yet, keep its local state on that secured runner through storage creation and migration. Never delete an existing group to bypass the ownership check.
 
 ### Regional restrictions
 
 The single `region: northeurope` setting in the dev YAML controls both resource groups, backend storage and workloads. Confirm subscription eligibility for each service before provisioning.
 
-For [Azure location eligibility errors](https://learn.microsoft.com/en-us/azure/azure-resource-manager/troubleshooting/error-region-access-policy), verify access before changing regions. Existing groups in a different region fail the location checks. Back up both Terraform states and plan a separate migration before replacing groups. Do not delete the active backend.
+For [Azure location eligibility errors](https://learn.microsoft.com/en-us/azure/azure-resource-manager/troubleshooting/error-region-access-policy), verify access before changing regions. For a tracked dev group in another region, run plan and review the replacement. Check the group inventory before approving replacement or deletion. The infrastructure pipeline does not check whether the group is empty. Bootstrap still rejects a backend group in another region. Back up both Terraform states and plan a separate migration before replacing groups. Do not delete the active backend.

@@ -19,7 +19,7 @@ Stopping AKS leaves billable resources in place. See [shutdown and session expir
 
 ## Validate locally
 
-CI checks formatting and runs the Python and Terraform tests. Bootstrap and infrastructure deployments run `terraform validate` after initializing their respective roots. Infrastructure also runs Azure preflight checks.
+CI checks formatting and runs the Python and Terraform tests. Bootstrap and infrastructure deployments run `terraform validate` after initializing their respective roots.
 
 From a clean checkout with Python 3.11+, Terraform 1.14.6 on PATH and PowerShell 7.3 or later, run the same checks as CI.
 

@@ -17,4 +17,4 @@ Base commit 03bc4987e62a5f5f61b41310d07fcd3e63a30100 plus the working tree, Wind
 - Recursive fmt, backend-disabled readonly init and validate passed in bootstrap, modules/aks and platform.
 - Two mocked plan tests passed for storage protection and platform configuration. Both pipeline YAML files parsed locally.
 - Provider locks cover Windows and Linux amd64. Local validation used a filesystem mirror built from HashiCorp downloads checked against published SHA256 sums after registry connection resets. No independent signature verification was performed.
-- Pending evidence includes hosted PR and main runs, federation, live preflight, cost review, state migration and recovery, actual image pulls, effective network isolation and a repeat no-change plan. No Azure resources were created.
+- Pending evidence includes hosted PR and main runs, federation, cost review, state migration and recovery, actual image pulls, effective network isolation and a repeat no-change plan. No Azure resources were created.

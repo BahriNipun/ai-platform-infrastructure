@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from preflight import az, check_identity, config, group_exists, require
+from pipeline_config import az, check_identity, config, group_exists, require
 
 SLOTS = {"Amsterdam-18UTC": 18, "Amsterdam-19UTC": 19}
 AMSTERDAM = ZoneInfo("Europe/Amsterdam")

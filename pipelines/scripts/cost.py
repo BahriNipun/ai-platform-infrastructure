@@ -9,7 +9,7 @@ from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 from urllib.request import urlopen
 
-from preflight import config
+from pipeline_config import config
 
 HOURS = 730
 SCENARIOS = (0, 20, HOURS)

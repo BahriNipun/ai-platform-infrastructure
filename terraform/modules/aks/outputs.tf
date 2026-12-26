@@ -1,3 +1,7 @@
+output "oidc_issuer_url" {
+  value = azurerm_kubernetes_cluster.dev.oidc_issuer_url
+}
+
 output "cluster_id" {
   value = azurerm_kubernetes_cluster.dev.id
 }

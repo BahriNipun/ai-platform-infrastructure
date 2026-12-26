@@ -12,7 +12,11 @@ terraform {
 }
 
 provider "azurerm" {
-  features {}
+  features {
+    key_vault {
+      purge_soft_delete_on_destroy = false
+    }
+  }
   subscription_id                 = local.env.azure.subscription_id
   tenant_id                       = local.env.azure.tenant_id
   resource_provider_registrations = "none"

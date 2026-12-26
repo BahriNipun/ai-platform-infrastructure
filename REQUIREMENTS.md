@@ -24,7 +24,7 @@ Use Azure Pipelines exclusively for this project. Exclude GPUs, CUDA, vLLM, prod
 | Shared resource group | rg-ai-labs-dev |
 | Cluster | aks-ai-labs-dev, AKS Free tier |
 | Linux system pool | One Standard_D4ds_v4 node with a 128 GiB ephemeral OS disk, fixed size, application scheduling enabled |
-| Network | vnet-ai-labs-dev, dedicated subnet, Azure CNI Overlay with enforced network policies |
+| Network | vnet-ai-labs-dev, dedicated subnet, Azure CNI Overlay powered by Cilium with enforced network policies |
 | Registry | One ACR Basic, preferred name acrnipunailabsdev, verify global uniqueness |
 | State | rg-ai-labs-tfstate, Standard LRS storage, private blob container tfstate, key platform/dev.tfstate |
 | Cost target | €20–30 per month assuming 20 running hours, subject to price verification |

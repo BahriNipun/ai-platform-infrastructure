@@ -41,6 +41,6 @@ Status and shutdown runs attempt a bounded public EUR pricing refresh. Review th
 
 ## Acceptance evidence
 
-Record the main commit, pipeline IDs, start and stop times, Azure state, cost report and operator notification results. Verify a release holding the dev lock defers stop, then confirm shutdown after release. Test a timer superseded by a new manual start and a separate uninterrupted expiry. Check both daily slots and a no-commit day. Local unit tests cover winter, summer, both DST transitions, delayed execution, idempotency, superseded timers and timeouts. They provide no live Azure evidence.
+Record the main commit, pipeline IDs, start and stop times, Azure state, cost report and operator notification results. Verify a release holding the dev lock defers stop, then confirm shutdown after release. Test a timer superseded by a new manual start and a separate uninterrupted expiry. Check both daily slots and a no-commit day.
 
 References include [scheduled triggers](https://learn.microsoft.com/en-us/azure/devops/pipelines/process/scheduled-triggers?view=azure-devops), [agentless delay](https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/reference/delay-v1?view=azure-pipelines) and [AKS start and stop](https://learn.microsoft.com/en-us/azure/aks/start-stop-cluster).

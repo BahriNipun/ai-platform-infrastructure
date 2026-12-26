@@ -4,7 +4,7 @@
 
 1. In Azure DevOps project `nipun-ai-labs`, connect the Azure Pipelines GitHub App to this repository only. Grant access to a Microsoft-hosted Ubuntu job. Confirm parallel job entitlement and cost.
 2. Create pipeline `ci-validation` from GitHub using existing YAML `/pipelines/ci-validation.yml`. Leave variables, variable groups, secure files, environments and Azure connections empty. Keep fork secrets and elevated fork permissions disabled. Require maintainer review before running untrusted forks. Limit job token scope to the project and referenced repositories. Give the build service read access only.
-3. Run main and open a docs-only PR. Verify both jobs use hosted agents, run both mock tests and finish without login or backend access. Require the resulting GitHub status check and independent review on main. Protect changes to YAML, scripts and Terraform. A deliberate formatting error should block merge. Revert it and verify green.
+3. Run main and open a docs-only PR. Verify both runs use hosted agents and finish without login or backend access. Require the resulting GitHub status check and independent review on main. Protect changes to YAML, scripts and Terraform. A deliberate formatting error should block merge. Revert it and verify green.
 
 ## Prepare privileged access
 

@@ -53,7 +53,7 @@ The cost estimate is advisory. Missing configured rates and a 20-hour subtotal a
 
 ## Local checks
 
-With Python 3.11+, PowerShell 7.3+ and Terraform 1.14.6 on PATH, run the README validation command. Tests use synthetic inputs and the actual environment YAML. To query only public rates from PowerShell, run the following from the repository root.
+With PowerShell 7.3+ and Terraform 1.14.6 on PATH, run the README validation command. To query public rates with Python 3.11+ from PowerShell, run the following from the repository root.
 
 ```powershell
 $env:AGENT_TEMPDIRECTORY = [System.IO.Path]::GetTempPath()

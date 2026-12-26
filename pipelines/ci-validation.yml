@@ -19,4 +19,4 @@ stages:
           - template: templates/install-terraform.yml
 
           - pwsh: ./pipelines/validate.ps1
-            displayName: Check formatting, validate Terraform and run Python and Terraform tests
+            displayName: Check formatting and validate backend settings and Terraform

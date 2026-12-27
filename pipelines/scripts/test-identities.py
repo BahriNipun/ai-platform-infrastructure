@@ -1,0 +1,70 @@
+"""Offline manifest and probe checks. Never contact Azure or the Kubernetes API."""
+import io
+import os
+import subprocess
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import yaml
+
+
+def manifests(layer):
+    return list(yaml.safe_load_all(subprocess.check_output(
+        ["kubectl", "kustomize", "gitops/" + layer])))
+
+
+class IdentityTests(unittest.TestCase):
+    def test_wiring(self):
+        names = {m["metadata"]["name"] for m in manifests("tenants") if m["kind"] == "Namespace"}
+        accounts = {m["metadata"]["namespace"]: m["metadata"]["annotations"]["azure.workload.identity/client-id"]
+                    for m in manifests("infrastructure") if m["kind"] == "ServiceAccount"
+                    and m["metadata"]["name"] == "runtime"}
+        self.assertEqual(names, set(accounts))
+        self.assertEqual(len(names), len(set(accounts.values())))
+        jobs = manifests("identity-checks")
+        self.assertCountEqual(names, [job["metadata"]["namespace"] for job in jobs])
+        own, other = [], []
+        for job in jobs:
+            ns = job["metadata"]["namespace"]
+            template = job["spec"]["template"]
+            self.assertEqual(template["metadata"]["labels"]["azure.workload.identity/use"], "true")
+            self.assertEqual(template["spec"]["serviceAccountName"], "runtime")
+            env = {v["name"]: v["value"] for v in template["spec"]["containers"][0]["env"]}
+            self.assertEqual(env["EXPECTED_CLIENT_ID"], accounts[ns])
+            self.assertTrue(env["OWN_VAULT"].startswith(f"https://kv-{ns}-"))
+            self.assertNotEqual(env["OWN_VAULT"], env["OTHER_VAULT"])
+            own.append(env["OWN_VAULT"])
+            other.append(env["OTHER_VAULT"])
+        self.assertCountEqual(own, other)
+        policies = manifests("policies")
+        self.assertCountEqual(names, [p["metadata"]["namespace"] for p in policies
+                                      if p["metadata"]["name"] == "identity-https"])
+
+    def test_probe(self):
+        code = manifests("identity-checks")[0]["spec"]["template"]["spec"]["containers"][0]["args"][0]
+        env = dict(AZURE_CLIENT_ID="id", EXPECTED_CLIENT_ID="id", AZURE_TENANT_ID="tenant",
+                   AZURE_FEDERATED_TOKEN_FILE="fake", OWN_VAULT="https://own", OTHER_VAULT="https://other")
+        for own, other, reason, success in [(200, 403, "ForbiddenByRbac", True),
+                                            (403, 403, "ForbiddenByRbac", False),
+                                            (200, 403, "ForbiddenByFirewall", False),
+                                            (200, 200, "", False)]:
+            with self.subTest(own=own, other=other, reason=reason), patch.dict(os.environ, env), \
+                    patch.object(Path, "read_text", return_value="fake"), \
+                    patch("http.client.HTTPSConnection") as https:
+                token = io.BytesIO(b'{"access_token":"fake"}')
+                token.status = 200
+                allowed = io.BytesIO()
+                allowed.status = own
+                denied = io.BytesIO(b'{"error":{"innererror":{"code":"' + reason.encode() + b'"}}}')
+                denied.status = other
+                https.return_value.getresponse.side_effect = [token, allowed, denied]
+                if success:
+                    exec(code, {})
+                else:
+                    with self.assertRaises(SystemExit):
+                        exec(code, {})
+
+
+if __name__ == "__main__":
+    unittest.main()

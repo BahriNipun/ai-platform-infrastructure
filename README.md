@@ -30,7 +30,7 @@ The bootstrap has a ten-minute timeout. Each child waits for health with a five-
 
 Only application reconcilers prune removed resources. Deleting an application Kustomization orphans its inventory. To retire an app, first remove its resources from Git, verify pruning, then remove the reconciler and retire its RBAC separately. Bootstrap and shared layers retain removed objects, including obsolete grants.
 
-Register `Microsoft.KubernetesConfiguration`, merge the hierarchy to main and review the `terraform-infra` plan for scope replacement before applying. An existing namespace-scoped bootstrap may fail until the scope changes. Check the AKS GitOps configuration and verify the source and all nine child Kustomizations are Ready. With impersonation privileges, expect yes, no and no for these authorization checks.
+Register `Microsoft.KubernetesConfiguration`, merge the hierarchy to main and review the `terraform-infra` plan for scope replacement before applying. An existing namespace-scoped bootstrap may fail until the scope changes. Check the AKS GitOps configuration and verify the source and all ten child Kustomizations are Ready. With impersonation privileges, expect yes, no and no for these authorization checks.
 
 ```powershell
 kubectl -n platform-gitops get gitrepositories.source.toolkit.fluxcd.io,kustomizations.kustomize.toolkit.fluxcd.io
@@ -51,7 +51,7 @@ The [shared policy base](gitops/policies/base) applies to all six namespaces. Th
 | inference | 8 | 1200m / 5 | 3Gi / 5Gi | 12Gi / 24Gi |
 | Each other tenant | 8 | 350m / 2 | 1Gi / 2Gi | 2Gi / 4Gi |
 
-Ingress and egress are denied by default except DNS to CoreDNS. Review existing flows before rollout. Add explicit rules for application traffic, model downloads, Entra and Key Vault before testing those dependencies. NetworkPolicies are additive, so review any pre-existing allows.
+Default deny allows DNS to CoreDNS. Pods labeled for workload identity also get TCP 443 to the AzureActiveDirectory and AzureKeyVault.NorthEurope IPv4 service tag ranges. These shared ranges allow other endpoints within the tags. Vault RBAC enforces isolation. Refresh ranges through the infrastructure pipeline when Azure publishes updates. Add explicit rules for application traffic and model downloads. NetworkPolicies are additive, so review any pre-existing allows.
 
 If the earlier ClusterRole configuration was deployed, verify the new `namespace-reconciler` bindings first. Review and retire the old `application-reconciler` bindings and then the `platform-application-reconciler` ClusterRole if unused. Shared pruning is disabled.
 
@@ -69,21 +69,27 @@ foreach ($ns in 'inference','gateway','agents','evaluation','meal-api','meal-web
 
 For each configured namespace, Terraform provisions a runtime identity and a dedicated Standard vault. The identity can read secrets only in its own vault. The vault uses an authenticated public endpoint. A trusted secret administrator supplies values outside Terraform and Git. Review retention before removing a namespace. Purge protection prevents immediate name reuse after deletion.
 
-Terraform passes each runtime identity client ID through Flux bootstrap substitutions to the infrastructure Kustomization. Flux annotates each namespace's `runtime` ServiceAccount. Apply the updated Terraform configuration before relying on these annotations. Compare them against the deployment contracts after reconciliation.
+### Identity publication
 
-Restrict who can create pods or change service accounts in that namespace. Set the following fields on the Deployment pod template:
+After apply, [the infrastructure pipeline](pipelines/terraform-infra.yml) renders service accounts, service tag ranges and verification overlays from the Terraform deployment contracts and Azure service tags. Only reviewed manifests reach Flux. The generator allowlists public fields and excludes Terraform state, credentials and secret values. For drift, configure the protected Azure DevOps secret variable `identityPrToken` on terraform-infra with GitHub contents and pull requests write access limited to this repository. Protect main against direct writes. Flux retains anonymous read access. Without the token, the publication step fails on changes after the infrastructure apply has completed. Check the latest PR before rerunning.
 
-```yaml
-spec:
-  template:
-    metadata:
-      labels:
-        azure.workload.identity/use: "true"
-    spec:
-      serviceAccountName: runtime
+Merge the initial GitOps changes before removing the old Terraform substitutions. Review the namespace, client ID and vault pairs in each generated PR. After an identity changes, roll existing pods through a reviewed Deployment template change so the admission webhook injects the new client ID. The [shared component](gitops/applications/identity) adds the workload identity pod label and selects `runtime` for Deployments in the six overlays. Restrict workload creation in each namespace. Use `WorkloadIdentityCredential` with the contract's `key_vault_uri` in application code.
+
+### Verify isolation
+
+Flux runs six [verification Jobs](gitops/identity-checks) after infrastructure is ready. Each requires a matching injected client ID, a federated token exchange, HTTP 200 for listing one page of secret metadata in its own vault and HTTP 403 with ForbiddenByRbac in another tenant's vault. No secret values are requested. These checks cover one foreign vault per tenant. They run independently of application reconciliation.
+
+```powershell
+kubectl -n platform-gitops get kustomization identity-checks
+kubectl get jobs -A -l app.kubernetes.io/name=vault-access
+kubectl logs -n inference -l app.kubernetes.io/name=vault-access --tail=10
 ```
 
-Pass the contract's `key_vault_uri` to the application's Azure Key Vault SDK and authenticate using `WorkloadIdentityCredential`. Verify that a known secret can be read without logging its value and that access to another application's vault is denied. The default network policy blocks these calls until reviewed outbound rules are installed.
+Look for six completed Jobs and both PASS messages per Job. A failed Job remains for diagnosis. To rerun, delete the specific completed or failed Job with operator permissions and let Flux recreate it. After rebuilding the registry, restore the pinned verifier before reconciliation.
+
+```sh
+az acr import --name acrnipunailabsdev --source docker.io/library/python@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e --image platform/identity-probe:py313-2dafa4c95926 --only-show-errors
+```
 
 ## Validate locally
 

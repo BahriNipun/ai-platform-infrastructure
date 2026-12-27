@@ -4,3 +4,4 @@ resources:
   - application-role.yaml
   - budget.yaml
   - network.yaml
+  - identity-egress.yaml

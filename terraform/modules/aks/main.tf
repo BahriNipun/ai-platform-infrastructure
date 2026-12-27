@@ -101,6 +101,15 @@ resource "azurerm_kubernetes_cluster" "dev" {
   }
 }
 
+resource "azurerm_role_assignment" "cluster_reader" {
+  for_each = var.reader_user_object_ids
+
+  scope                = azurerm_kubernetes_cluster.dev.id
+  role_definition_name = "Azure Kubernetes Service RBAC Reader"
+  principal_id         = each.value
+  principal_type       = "User"
+}
+
 resource "azurerm_role_assignment" "pull" {
   scope                = azurerm_container_registry.dev.id
   principal_id         = azurerm_user_assigned_identity.kubelet.principal_id

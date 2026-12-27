@@ -1,0 +1,125 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: app-inference
+  namespace: platform-gitops
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  serviceAccountName: reconcile-inference
+  targetNamespace: inference
+  deletionPolicy: Orphan
+  dependsOn:
+    - name: infrastructure
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/applications/inference
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: app-gateway
+  namespace: platform-gitops
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  serviceAccountName: reconcile-gateway
+  targetNamespace: gateway
+  deletionPolicy: Orphan
+  dependsOn:
+    - name: infrastructure
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/applications/gateway
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: app-agents
+  namespace: platform-gitops
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  serviceAccountName: reconcile-agents
+  targetNamespace: agents
+  deletionPolicy: Orphan
+  dependsOn:
+    - name: infrastructure
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/applications/agents
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: app-evaluation
+  namespace: platform-gitops
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  serviceAccountName: reconcile-evaluation
+  targetNamespace: evaluation
+  deletionPolicy: Orphan
+  dependsOn:
+    - name: infrastructure
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/applications/evaluation
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: app-meal-api
+  namespace: platform-gitops
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  serviceAccountName: reconcile-meal-api
+  targetNamespace: meal-api
+  deletionPolicy: Orphan
+  dependsOn:
+    - name: infrastructure
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/applications/meal-api
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: app-meal-web
+  namespace: platform-gitops
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  serviceAccountName: reconcile-meal-web
+  targetNamespace: meal-web
+  deletionPolicy: Orphan
+  dependsOn:
+    - name: infrastructure
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/applications/meal-web

@@ -1,0 +1,26 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: infrastructure
+  namespace: platform-gitops
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: false
+  serviceAccountName: flux-applier
+  dependsOn:
+    - name: policies
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/infrastructure
+  postBuild:
+    substitute:
+      runtime_inference: "${runtime_inference}"
+      runtime_gateway: "${runtime_gateway}"
+      runtime_agents: "${runtime_agents}"
+      runtime_evaluation: "${runtime_evaluation}"
+      runtime_meal_api: "${runtime_meal_api}"
+      runtime_meal_web: "${runtime_meal_web}"

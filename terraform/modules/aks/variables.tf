@@ -1,3 +1,9 @@
+variable "reader_user_object_ids" {
+  description = "Entra user object IDs granted AKS RBAC Reader across this cluster."
+  type        = set(string)
+  default     = []
+}
+
 variable "tenant_id" {
   type = string
 }

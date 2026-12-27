@@ -1,0 +1,53 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: runtime
+  namespace: inference
+  annotations:
+    azure.workload.identity/client-id: "${runtime_inference}"
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: runtime
+  namespace: gateway
+  annotations:
+    azure.workload.identity/client-id: "${runtime_gateway}"
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: runtime
+  namespace: agents
+  annotations:
+    azure.workload.identity/client-id: "${runtime_agents}"
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: runtime
+  namespace: evaluation
+  annotations:
+    azure.workload.identity/client-id: "${runtime_evaluation}"
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: runtime
+  namespace: meal-api
+  annotations:
+    azure.workload.identity/client-id: "${runtime_meal_api}"
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: runtime
+  namespace: meal-web
+  annotations:
+    azure.workload.identity/client-id: "${runtime_meal_web}"
+automountServiceAccountToken: false

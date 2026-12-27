@@ -1,0 +1,45 @@
+trigger:
+  branches:
+    include: [main]
+pr:
+  autoCancel: true
+  branches:
+    include: [main]
+
+pool:
+  vmImage: ubuntu-24.04
+
+jobs:
+  - job: GitOpsValidation
+    timeoutInMinutes: 20
+    steps:
+      - checkout: self
+        fetchDepth: 0
+        persistCredentials: false
+
+      - bash: |
+          set -euo pipefail
+          bin="$AGENT_TEMPDIRECTORY/gitops-tools"
+          python3 -m venv "$bin"
+          "$bin/bin/pip" install --disable-pip-version-check yamllint==1.37.1 PyYAML==6.0.3 pathspec==0.12.1
+          bash pipelines/scripts/install-gitops-tools.sh "$bin/bin"
+          echo "##vso[task.prependpath]$bin/bin"
+        displayName: Install pinned validation tools
+
+      - bash: |
+          set -euo pipefail
+          gitleaks dir --redact --no-banner .
+          gitleaks git --redact --no-banner .
+        displayName: Scan checkout and Git history with Gitleaks
+
+      - bash: yamllint -c pipelines/gitops-yamllint.yml gitops environments/dev/variables.yml pipelines/gitops*.yml
+        displayName: Lint YAML
+
+      - bash: python pipelines/scripts/validate-gitops.py
+        displayName: Render Kustomize and Flux, validate schemas, consistency and Trivy findings
+
+      - bash: |
+          set -euo pipefail
+          python pipelines/scripts/test-identities.py
+          python pipelines/scripts/test-network.py
+        displayName: Check identity and network contracts

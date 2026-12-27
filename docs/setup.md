@@ -6,6 +6,18 @@
 2. Create pipeline `ci-validation` from GitHub using existing YAML `/pipelines/ci-validation.yml`. Leave variables, variable groups, secure files, environments and Azure connections empty. Keep fork secrets and elevated fork permissions disabled. Require maintainer review before running untrusted forks. Limit job token scope to the project and referenced repositories. Give the build service read access only.
 3. Run main and open a docs-only PR. Verify both runs use hosted agents and finish without login or backend access. Require the resulting GitHub status check and independent review on main. Protect changes to YAML, scripts and Terraform. A deliberate formatting error should block merge. Revert it and verify green.
 
+## Require GitOps validation on main
+
+The Azure Pipelines definition [platform-gitops-validation](https://dev.azure.com/nipunailabs/89ffc91b-5e04-4d1d-b478-563cb9f5ebbd/_build?definitionId=8) uses [pipelines/gitops-validation.yml](../pipelines/gitops-validation.yml). Keep it disconnected from Azure service connections, environments, secret variables and privileged agent pools. The job checks every PR targeting main, including documentation changes, so a path filter cannot leave the required check pending.
+
+1. Publish the YAML, installer, lint config and validator together. Confirm the Azure Pipelines GitHub App reports a successful run for that revision.
+2. Before enabling cluster-scoped reconciliation, protect main with an active GitHub branch ruleset requiring pull requests and the exact successful GitOps check from the Azure Pipelines app. Preserve other required checks. Require review of changes to the validation pipeline, scripts and privileged Flux layers. Confirm direct pushes and failed checks block merges. Creating the Azure pipeline alone does not enforce this.
+3. Verify with a test PR that grants a tenant Role access to Secrets. Expect the GitOps check to fail. Remove the change and confirm the new revision passes.
+
+The job scans the checkout and fetched history using Gitleaks with redaction, lints YAML, renders the dev root and each referenced path using Kustomize, and builds all child Kustomizations using the Flux CLI in dry-run mode. Kubeconform uses pinned Kubernetes 1.36 and custom resource schemas. Missing schemas fail validation. Python checks tenant inventory, dependency order, reconciliation accounts, pruning, namespace boundaries, identity wiring and network policies.
+
+Trivy evaluates rendered objects with bundled configuration checks. High and critical findings fail the job except KSV-0056 for the exact tenant deployment Roles that manage Services. Service changes can redirect traffic, so review selectors carefully. The validator checks the complete application rule set and corresponding RoleBindings and blocks changes to those permissions. Review this exception when updating application RBAC.
+
 ## Prepare privileged access
 
 Use one Azure Resource Manager service connection named `sc-dev` for dev. Each AzureCLI@2 task sets azureSubscription directly. If you rename the connection, update [bootstrap](../pipelines/templates/bootstrap.yml), [infrastructure](../pipelines/terraform-infra.yml) and [cluster power](../pipelines/templates/power.yml). No secrets or queue-time endpoint selection are needed.

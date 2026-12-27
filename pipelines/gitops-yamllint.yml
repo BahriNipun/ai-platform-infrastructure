@@ -1,0 +1,6 @@
+extends: default
+rules:
+  document-start: disable
+  line-length: disable
+  braces: {max-spaces-inside: 1}
+  new-lines: disable

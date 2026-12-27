@@ -3,6 +3,7 @@ kind: Kustomization
 namespace: inference
 resources:
   - ../base
+  - traffic.yaml
 patches:
   - patch: |-
       apiVersion: v1

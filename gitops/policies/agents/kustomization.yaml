@@ -3,3 +3,4 @@ kind: Kustomization
 namespace: agents
 resources:
   - ../base
+  - traffic.yaml

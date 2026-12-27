@@ -16,11 +16,3 @@ spec:
     kind: GitRepository
     name: platform
   path: ./gitops/infrastructure
-  postBuild:
-    substitute:
-      runtime_inference: "${runtime_inference}"
-      runtime_gateway: "${runtime_gateway}"
-      runtime_agents: "${runtime_agents}"
-      runtime_evaluation: "${runtime_evaluation}"
-      runtime_meal_api: "${runtime_meal_api}"
-      runtime_meal_web: "${runtime_meal_web}"

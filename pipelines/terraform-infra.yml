@@ -81,15 +81,28 @@ stages:
                         displayName: Export deployment contracts
                         command: |
                           mkdir "$AGENT_TEMPDIRECTORY/contracts"
-                          terraform output -json deployment_contract | jq -c '.[]' |
+                          terraform output -json deployment_contract > "$AGENT_TEMPDIRECTORY/identities.json"
+                          jq -c '.[]' "$AGENT_TEMPDIRECTORY/identities.json" |
                             while read -r contract; do
                               namespace=$(jq -er '.namespace | select(test("^[a-z0-9-]+$"))' <<< "$contract")
                               echo "$contract" > "$AGENT_TEMPDIRECTORY/contracts/$namespace.json"
                             done
+                          az network list-service-tags --location northeurope \
+                            --query "values[?name=='AzureActiveDirectory' || name=='AzureKeyVault.NorthEurope'].{name:name,prefixes:properties.addressPrefixes}" \
+                            -o json > "$AGENT_TEMPDIRECTORY/service-tags.json"
 
                     - publish: $(Agent.TempDirectory)/contracts
                       displayName: Publish deployment contracts
                       artifact: deployment-contracts
+
+                    - bash: |
+                        set -euo pipefail
+                        python3 pipelines/scripts/render-identities.py \
+                          "$AGENT_TEMPDIRECTORY/identities.json" "$AGENT_TEMPDIRECTORY/service-tags.json"
+                        bash pipelines/scripts/identity-pr.sh
+                      displayName: Propose changed workload identity manifests
+                      env:
+                        GH_TOKEN: $(identityPrToken)
 
                 - ${{ if and(eq(parameters.action, 'destroy'), parameters.includeBackend) }}:
                     - template: templates/bootstrap.yml

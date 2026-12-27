@@ -20,3 +20,6 @@ stages:
 
           - pwsh: ./pipelines/validate.ps1
             displayName: Check formatting and validate backend settings and Terraform
+
+          - bash: python3 pipelines/scripts/test-identities.py
+            displayName: Check GitOps identity wiring and simulated vault responses

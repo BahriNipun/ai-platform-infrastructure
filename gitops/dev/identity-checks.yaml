@@ -1,0 +1,18 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: identity-checks
+  namespace: platform-gitops
+spec:
+  dependsOn:
+    - name: infrastructure
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  serviceAccountName: flux-applier
+  path: ./gitops/identity-checks
+  interval: 10m
+  retryInterval: 1m
+  wait: true
+  timeout: 10m
+  prune: true

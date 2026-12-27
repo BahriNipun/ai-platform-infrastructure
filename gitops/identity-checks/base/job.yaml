@@ -1,0 +1,78 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: vault-access
+  labels:
+    app.kubernetes.io/name: vault-access
+spec:
+  backoffLimit: 4
+  activeDeadlineSeconds: 480
+  template:
+    metadata:
+      labels:
+        azure.workload.identity/use: "true"
+    spec:
+      serviceAccountName: runtime
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: check
+          image: acrnipunailabsdev.azurecr.io/platform/identity-probe@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          command: ["python", "-IB", "-c"]
+          args:
+            - |
+              import json
+              import os
+              from http.client import HTTPSConnection
+              from pathlib import Path
+              from urllib.parse import urlencode, urlsplit
+
+              env = os.environ
+              if env["AZURE_CLIENT_ID"] != env["EXPECTED_CLIENT_ID"]:
+                  raise SystemExit("Unexpected injected identity")
+              assertion = Path(env["AZURE_FEDERATED_TOKEN_FILE"]).read_text().strip()
+              body = urlencode({
+                  "client_id": env["AZURE_CLIENT_ID"],
+                  "client_assertion": assertion,
+                  "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+                  "scope": "https://vault.azure.net/.default",
+                  "grant_type": "client_credentials",
+              })
+              auth = HTTPSConnection("login.microsoftonline.com", timeout=15)
+              auth.request("POST", "/" + env["AZURE_TENANT_ID"] + "/oauth2/v2.0/token",
+                           body, {"Content-Type": "application/x-www-form-urlencoded"})
+              response = auth.getresponse()
+              if response.status != 200:
+                  raise SystemExit(f"Token exchange failed: HTTP {response.status}")
+              token = json.load(response)["access_token"]
+              auth.close()
+
+              def check(uri, own):
+                  vault = HTTPSConnection(urlsplit(uri).hostname, timeout=15)
+                  vault.request("GET", "/secrets?maxresults=1&api-version=7.4",
+                                headers={"Authorization": "Bearer " + token})
+                  result = vault.getresponse()
+                  if own:
+                      if result.status != 200:
+                          raise SystemExit(f"Own vault metadata: HTTP {result.status}")
+                      print("PASS own vault: secret metadata readable")
+                  else:
+                      if result.status != 403:
+                          raise SystemExit(f"Expected cross-vault denial, got HTTP {result.status}")
+                      error = json.load(result)["error"]
+                      if error.get("innererror", {}).get("code") != "ForbiddenByRbac":
+                          raise SystemExit("Cross-vault denial was not an RBAC denial")
+                      print("PASS other vault: ForbiddenByRbac")
+                  vault.close()
+
+              check(env["OWN_VAULT"], True)
+              check(env["OTHER_VAULT"], False)

@@ -21,7 +21,7 @@ Stopping AKS leaves billable resources in place. See [shutdown and session expir
 
 Terraform installs the Azure Flux extension and a cluster-scoped bootstrap in `platform-gitops`. The Azure-managed `platform` GitRepository reads public `main` anonymously over HTTPS without Git write credentials. Protect main and require platform review of all changes, especially [source settings](environments/dev/variables.yml), [bootstrap](gitops/dev), and privileged manifests. Anyone able to change the bootstrap can administer the cluster.
 
-The bootstrap has a ten-minute timeout. Each child waits for health with a five-minute timeout, retries failures after one minute and reconciles every ten minutes. Flux uses `dependsOn` to gate each step on readiness.
+Flux polls main every minute. The bootstrap and all child Kustomizations reconcile every five minutes. Children retry failures after one minute. The bootstrap and identity checks have ten-minute timeouts. Other layers have five-minute timeouts. Flux uses `dependsOn` to gate each step on readiness.
 
 1. [Tenants](gitops/tenants) provisions the six dev namespaces with restricted Pod Security enforcement. Review existing workloads for compatibility before applying.
 2. [Policies](gitops/policies) installs a Role, ResourceQuota, LimitRange and network policies in each namespace.

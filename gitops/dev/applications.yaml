@@ -4,7 +4,7 @@ metadata:
   name: app-inference
   namespace: platform-gitops
 spec:
-  interval: 10m
+  interval: 5m
   retryInterval: 1m
   timeout: 5m
   wait: true
@@ -25,7 +25,7 @@ metadata:
   name: app-gateway
   namespace: platform-gitops
 spec:
-  interval: 10m
+  interval: 5m
   retryInterval: 1m
   timeout: 5m
   wait: true
@@ -46,7 +46,7 @@ metadata:
   name: app-agents
   namespace: platform-gitops
 spec:
-  interval: 10m
+  interval: 5m
   retryInterval: 1m
   timeout: 5m
   wait: true
@@ -67,7 +67,7 @@ metadata:
   name: app-evaluation
   namespace: platform-gitops
 spec:
-  interval: 10m
+  interval: 5m
   retryInterval: 1m
   timeout: 5m
   wait: true
@@ -88,7 +88,7 @@ metadata:
   name: app-meal-api
   namespace: platform-gitops
 spec:
-  interval: 10m
+  interval: 5m
   retryInterval: 1m
   timeout: 5m
   wait: true
@@ -109,7 +109,7 @@ metadata:
   name: app-meal-web
   namespace: platform-gitops
 spec:
-  interval: 10m
+  interval: 5m
   retryInterval: 1m
   timeout: 5m
   wait: true

@@ -4,7 +4,7 @@ metadata:
   name: infrastructure
   namespace: platform-gitops
 spec:
-  interval: 10m
+  interval: 5m
   retryInterval: 1m
   timeout: 5m
   wait: true

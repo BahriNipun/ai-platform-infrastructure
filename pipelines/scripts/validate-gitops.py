@@ -14,6 +14,8 @@ FLUX = "kustomize.toolkit.fluxcd.io/v1"
 ROLE = "platform-application-reconciler"
 VERBS = ["get", "list", "watch", "create", "patch", "update", "delete"]
 APPLICATION_RULES = [
+    {"apiGroups": ["apps"], "resources": ["replicasets"], "verbs": ["get", "list", "watch"]},
+    {"apiGroups": [""], "resources": ["pods"], "verbs": ["get", "list", "watch"]},
     {"apiGroups": ["apps"], "resources": ["deployments"], "verbs": VERBS},
     {"apiGroups": [""], "resources": ["services", "configmaps"], "verbs": VERBS},
 ]

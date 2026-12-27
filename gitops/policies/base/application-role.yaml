@@ -3,6 +3,13 @@ kind: Role
 metadata:
   name: platform-application-reconciler
 rules:
+  # Flux checks the ReplicaSets and pods belonging to a Deployment during rollout.
+  - apiGroups: ["apps"]
+    resources: ["replicasets"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
   - apiGroups: ["apps"]
     resources: ["deployments"]
     verbs: ["get", "list", "watch", "create", "patch", "update", "delete"]

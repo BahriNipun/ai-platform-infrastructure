@@ -22,12 +22,5 @@ resource "azurerm_kubernetes_flux_configuration" "platform" {
     garbage_collection_enabled = false
     timeout_in_seconds         = 600
     recreating_enabled         = false
-
-    post_build {
-      substitute = {
-        for namespace, identity in azurerm_user_assigned_identity.runtime :
-        "runtime_${replace(namespace, "-", "_")}" => identity.client_id
-      }
-    }
   }
 }

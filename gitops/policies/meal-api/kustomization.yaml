@@ -3,3 +3,4 @@ kind: Kustomization
 namespace: meal-api
 resources:
   - ../base
+  - traffic.yaml

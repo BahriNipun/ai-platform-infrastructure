@@ -51,7 +51,7 @@ The [shared policy base](gitops/policies/base) applies to all six namespaces. Th
 | inference | 8 | 1200m / 5 | 3Gi / 5Gi | 12Gi / 24Gi |
 | Each other tenant | 8 | 350m / 2 | 1Gi / 2Gi | 2Gi / 4Gi |
 
-Default deny allows DNS to CoreDNS. Pods labeled for workload identity also get TCP 443 to the AzureActiveDirectory and AzureKeyVault.NorthEurope IPv4 service tag ranges. These shared ranges allow other endpoints within the tags. Vault RBAC enforces isolation. Refresh ranges through the infrastructure pipeline when Azure publishes updates. Add explicit rules for application traffic and model downloads. NetworkPolicies are additive, so review any pre-existing allows.
+The [network isolation contract](docs/network-isolation.md) defines permitted routes, pod labels, named ports and verification steps. External AI providers and model downloads have no dedicated allow rules.
 
 If the earlier ClusterRole configuration was deployed, verify the new `namespace-reconciler` bindings first. Review and retire the old `application-reconciler` bindings and then the `platform-application-reconciler` ClusterRole if unused. Shared pruning is disabled.
 

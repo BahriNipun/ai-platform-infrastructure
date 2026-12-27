@@ -3,3 +3,4 @@ kind: Kustomization
 namespace: gateway
 resources:
   - ../base
+  - traffic.yaml

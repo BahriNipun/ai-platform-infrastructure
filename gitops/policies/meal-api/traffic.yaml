@@ -1,0 +1,29 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: application-traffic
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: meal-api
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: meal-web
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: meal-web
+      ports:
+        - {protocol: TCP, port: meal-http}
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: gateway
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: gateway
+      ports:
+        - {protocol: TCP, port: gateway-http}

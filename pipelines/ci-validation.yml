@@ -23,3 +23,6 @@ stages:
 
           - bash: python3 pipelines/scripts/test-identities.py
             displayName: Check GitOps identity wiring and simulated vault responses
+
+          - bash: python3 pipelines/scripts/test-network.py
+            displayName: Verify tenant isolation and paired traffic rules

@@ -1,0 +1,123 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: platform-acceptance
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/instance: platform-acceptance
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: platform-acceptance
+  annotations:
+    platform.ai/drift-test: managed
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: platform-acceptance
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/instance: platform-acceptance
+        app.kubernetes.io/version: v1
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 5
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: probe
+          image: acrnipunailabsdev.azurecr.io/platform/identity-probe@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e
+          imagePullPolicy: Always
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests: {cpu: 20m, memory: 32Mi, ephemeral-storage: 16Mi}
+            limits: {cpu: 100m, memory: 64Mi, ephemeral-storage: 64Mi}
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet: {path: /ready, port: 8080}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /ready, port: 8080}
+            periodSeconds: 15
+          env:
+            - name: TENANT
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: VERSION
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['app.kubernetes.io/version']
+          command: ["python", "-IBu", "-c"]
+          args:
+            - |
+              import os, socket, threading, time
+              from http.client import HTTPConnection
+              from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+              tenant, version = os.environ["TENANT"], os.environ["VERSION"]
+              class Handler(BaseHTTPRequestHandler):
+                  def do_GET(self):
+                      self.send_response(200 if self.path == "/ready" else 404)
+                      self.end_headers()
+                      self.wfile.write(f"{tenant} {version}".encode())
+
+                  def log_message(self, *args):
+                      pass
+
+              server = ThreadingHTTPServer(("0.0.0.0", 8080), Handler)
+              threading.Thread(target=server.serve_forever, daemon=True).start()
+              routes = {
+                  "meal-web": {"meal-api": True, "inference": False},
+                  "meal-api": {"gateway": True},
+                  "gateway": {"inference": True},
+                  "agents": {"gateway": True},
+                  "evaluation": {"gateway": True, "meal-api": False},
+              }
+
+              def check(dst, allowed):
+                  # Only a connect timeout after DNS succeeds counts as isolation.
+                  host = socket.gethostbyname(f"platform-acceptance.{dst}.svc.cluster.local")
+                  conn = HTTPConnection(host, 8080, timeout=2)
+                  try:
+                      try:
+                          conn.connect()
+                      except TimeoutError:
+                          return not allowed
+                      if not allowed:
+                          return False
+                      conn.request("GET", "/ready")
+                      resp = conn.getresponse()
+                      return resp.status == 200 and resp.read() == f"{dst} {version}".encode()
+                  finally:
+                      conn.close()
+
+              while True:
+                  passed = True
+                  for dst, allowed in routes.get(tenant, {}).items():
+                      try:
+                          ok = check(dst, allowed)
+                      except Exception as exc:
+                          print(dst, type(exc).__name__)
+                          ok = False
+                      print(dst, "allow" if allowed else "deny", "PASS" if ok else "FAIL")
+                      passed &= ok
+                  print("CHECK", tenant, version, "PASS" if passed else "FAIL")
+                  time.sleep(20)

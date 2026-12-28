@@ -1,8 +1,36 @@
 # Shared AI platform on AKS
 
-Use the [Azure DevOps setup guide](docs/setup.md) to configure the shared `sc-dev` service connection and a single `dev` environment with an exclusive lock. The infrastructure Terraform root is [terraform/platform](terraform/platform). Edit [variables.yml](environments/dev/variables.yml) for Azure IDs, names, regions, networking and capacity. The infrastructure pipeline defaults to Kubernetes 1.36.6. Set `aksVersion` to override it with an exact GA patch supported in North Europe.
+This repository defines the shared dev cluster and the workloads that Flux deploys to it. Terraform provisions Azure resources. Flux reads the reviewed manifests on `main` and reconciles six namespaces. The inference namespace runs Qwen on CPU. The other five namespaces run acceptance probes that test network isolation.
+
+[Run the sandbox](#run-the-sandbox) | [Follow an inference release](#inference-releases) | [Check connectivity](#application-traffic) | [Verify vault access](#verify-isolation)
+
+## Platform delivery
+
+```mermaid
+flowchart TD
+    TF["Azure DevOps: terraform-infra"] -->|Terraform apply| Azure["AKS, ACR, managed identities and vaults"]
+    TF -->|Identity changes| IdentityPR["Identity manifest PR"]
+    CI["kubernetes-ai-inference pipeline"] -->|PublishDev| Registry["Dev ACR: weights and CPU runtime"]
+    CI -->|PromoteDev| ImagePR["Image digests and model checksum PR"]
+    IdentityPR -->|Review and merge| Main["ai-platform-infrastructure / main"]
+    ImagePR -->|Review and merge| Main
+    Azure -->|Installs Flux| Bootstrap["platform-bootstrap"]
+    Main -->|Flux reads gitops/dev| Bootstrap
+    Bootstrap --> Tenants["tenants"]
+    Tenants --> Policies["policies"]
+    Policies --> Infra["infrastructure"]
+    Infra --> Apps["Six independent app reconcilers"]
+    Infra --> Checks["identity-checks: six vault access Jobs"]
+    Apps --> LLM["app-inference: llm Deployment and Service"]
+    Apps --> Probes["Five acceptance workloads"]
+    Registry -->|Kubelet pulls by digest| LLM
+```
+
+Application rollouts and vault checks both depend on the infrastructure layer. A healthy inference pod can coexist with failed identity Jobs. Check both branches when investigating overall GitOps compliance.
 
 ## Run the sandbox
+
+Use the [Azure DevOps setup guide](docs/setup.md) to configure the shared `sc-dev` service connection and a single `dev` environment with an exclusive lock. The infrastructure Terraform root is [terraform/platform](terraform/platform). Edit [variables.yml](environments/dev/variables.yml) for Azure IDs, names, regions, networking and capacity. The infrastructure pipeline defaults to Kubernetes 1.36.6. Set `aksVersion` to override it with an exact GA patch supported in North Europe.
 
 | Goal | Pipeline | Selection |
 |---|---|---|
@@ -26,9 +54,9 @@ Flux polls main every minute. The bootstrap and all child Kustomizations reconci
 1. [Tenants](gitops/tenants) provisions the six dev namespaces with restricted Pod Security enforcement. Review existing workloads for compatibility before applying.
 2. [Policies](gitops/policies) installs a Role, ResourceQuota, LimitRange and network policies in each namespace.
 3. [Infrastructure](gitops/infrastructure) binds each reconciliation account to its namespace Role and creates the separate runtime account.
-4. [Applications](gitops/applications) reconcile independently using those accounts. Add Deployments, Services and ConfigMaps to the appropriate namespace directory and list them in its kustomization. These directories start empty. A deployment can run as a runtime identity in that namespace, so review application changes accordingly.
+4. [Applications](gitops/applications) reconcile independently using those accounts. Add Deployments, Services and ConfigMaps to the appropriate namespace directory and list them in its kustomization. A deployment can run as a runtime identity in that namespace, so review application changes accordingly.
 
-Only application reconcilers prune removed resources. Deleting an application Kustomization orphans its inventory. To retire an app, first remove its resources from Git, verify pruning, then remove the reconciler and retire its RBAC separately. Bootstrap and shared layers retain removed objects, including obsolete grants.
+Application reconcilers and `identity-checks` prune removed resources. Deleting an application Kustomization orphans its inventory. To retire an app, first remove its resources from Git, verify pruning, then remove the reconciler and retire its RBAC separately. Bootstrap and shared layers retain removed objects, including obsolete grants.
 
 Register `Microsoft.KubernetesConfiguration`, merge the hierarchy to main and review the `terraform-infra` plan for scope replacement before applying. An existing namespace-scoped bootstrap may fail until the scope changes. Check the AKS GitOps configuration and verify the source and all ten child Kustomizations are Ready. With impersonation privileges, expect yes, no and no for these authorization checks.
 
@@ -41,6 +69,44 @@ kubectl auth can-i create namespaces --as=$account
 ```
 
 After migration, manually remove the retained marker with `kubectl -n platform-gitops delete configmap gitops-bootstrap --ignore-not-found`.
+
+## Inference releases
+
+The [inference pipeline](https://github.com/BahriNipun/kubernetes-ai-inference/blob/main/pipelines/inference-images.yml) builds the scanner, model weights and CPU runtime. Trivy, ModelAudit and isolated inference tests must pass before publishing. The scanner stays in CI.
+
+1. `PublishDev` pushes the weights and runtime to `acrnipunailabsdev` and records both digest references, the source commit and the GGUF checksum in `dev-image-digests/images.env`.
+2. `PromoteDev` renders the proposed [inference overlay](gitops/applications/inference). If the release differs, it opens a PR against this repository. Configure the [promotion credential](https://github.com/BahriNipun/kubernetes-ai-inference#gitops-promotion) on the inference pipeline separately from `identityPrToken`.
+3. Review both image digests and the model checksum together in [deployment.yaml](gitops/applications/inference/deployment.yaml). Check [GitOps validation](pipelines/gitops-validation.yml) before merging. Publishing to ACR alone leaves the running version unchanged.
+4. After merge, `app-inference` reconciles the Deployment and [ClusterIP Service](gitops/applications/inference/service.yaml). The init container checks the GGUF checksum and copies the weights into a per-pod volume. The CPU server mounts it read-only. The single replica uses `Recreate`, so expect a brief interruption during updates.
+
+To roll back, first confirm the previous digests still exist in ACR. Revert the promotion through a reviewed PR. After a registry rebuild, restore the [shared probe image](#verify-isolation) and republish the inference images before expecting all workloads to start.
+
+## Application traffic
+
+The arrows show routes allowed by the [network policies](gitops/policies). The gateway currently probes `GET /health` on the internal Service at `http://llm.inference.svc.cluster.local:8080`. There is no public inference endpoint.
+
+```mermaid
+flowchart LR
+    Web["meal-web"] -->|meal-http| API["meal-api"]
+    API -->|gateway-http| Gateway["gateway"]
+    Agents["agents"] -->|gateway-http| Gateway
+    Eval["evaluation"] -->|gateway-http| Gateway
+    Gateway -->|TCP 8080| Service["inference / llm"]
+    Service --> Server["llama.cpp / Qwen"]
+```
+
+With the dev AKS context selected, check that Flux applied the merged revision, the server is ready and the Service has an endpoint.
+
+```powershell
+kubectl -n platform-gitops get kustomizations.kustomize.toolkit.fluxcd.io app-inference app-gateway app-meal-web
+kubectl -n inference rollout status deployment/llm --timeout=5m
+kubectl -n inference get endpointslice -l kubernetes.io/service-name=llm
+kubectl -n inference logs deployment/llm -c install-approved
+kubectl -n gateway logs deployment/platform-acceptance -c probe --tail=10
+kubectl -n meal-web logs deployment/platform-acceptance -c probe --tail=10
+```
+
+Look for `/tmp/model.gguf: OK`, `inference allow PASS` from gateway and `inference deny PASS` from meal-web. These checks cover model integrity, health and network isolation. Use the [inference smoke test](https://github.com/BahriNipun/kubernetes-ai-inference/blob/main/smoke.ps1) with an explicit AKS context and kubeconfig to test chat generation. It requires port-forward permission in `inference`.
 
 ## Tenant defaults
 
@@ -85,7 +151,7 @@ kubectl get jobs -A -l app.kubernetes.io/name=vault-access
 kubectl logs -n inference -l app.kubernetes.io/name=vault-access --tail=10
 ```
 
-Look for six completed Jobs and both PASS messages per Job. A failed Job remains for diagnosis. To rerun, delete the specific completed or failed Job with operator permissions and let Flux recreate it. After rebuilding the registry, restore the pinned verifier before reconciliation.
+Look for six completed Jobs and both PASS messages per Job. A failed Job remains for diagnosis. To rerun, delete the specific completed or failed Job with operator permissions and let Flux recreate it. The five acceptance workloads use the same image as these Jobs. After rebuilding the registry, restore this pinned image before rerunning failed Jobs.
 
 ```sh
 az acr import --name acrnipunailabsdev --source docker.io/library/python@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e --image platform/identity-probe:py313-2dafa4c95926 --only-show-errors

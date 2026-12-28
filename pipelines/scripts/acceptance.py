@@ -53,17 +53,27 @@ def baseline():
     print("PASS namespaces and Flux", revision)
 
 
+def deployment_name(ns):
+    return "llm" if ns == "inference" else NAME
+
+
 def verify(version):
     baseline()
     for ns in TENANTS:
-        deploy = get(ns, "deployment", NAME)
+        deploy = get(ns, "deployment", deployment_name(ns))
         status = deploy["status"]
         require(status.get("observedGeneration") == deploy["metadata"]["generation"]
                 and status.get("availableReplicas") == status.get("updatedReplicas") == 1,
                 f"{ns}: rollout incomplete")
-        pods = get(ns, "pods", "-l", LABEL)["items"]
+        selector = "app=llm" if ns == "inference" else LABEL
+        pods = get(ns, "pods", "-l", selector)["items"]
         require(len(pods) == 1, f"{ns}: expected one pod")
         pod = pods[0]
+        if ns == "inference":
+            server = next(c for c in pod["status"]["containerStatuses"] if c["name"] == "server")
+            require(server["ready"] and server["imageID"], "Inference server is not ready")
+            print(ns, "PASS", server["imageID"])
+            continue
         require(pod["metadata"]["labels"]["app.kubernetes.io/version"] == version
                 and all(c["ready"] and c["imageID"] for c in pod["status"]["containerStatuses"]),
                 f"{ns}: unexpected release or unhealthy container")
@@ -77,7 +87,7 @@ def verify(version):
 
 def admission():
     for ns in TENANTS:
-        container = get(ns, "deployment", NAME)["spec"]["template"]["spec"]["containers"][0]
+        container = get(ns, "deployment", deployment_name(ns))["spec"]["template"]["spec"]["containers"][0]
         pod = {"apiVersion": "v1", "kind": "Pod", "metadata": {"generateName": "acceptance-"},
                "spec": {"automountServiceAccountToken": False, "restartPolicy": "Never",
                         "securityContext": {"runAsNonRoot": True, "runAsUser": 65532,
@@ -85,6 +95,9 @@ def admission():
                         "containers": [{"name": "check", "image": container["image"],
                                         "securityContext": container["securityContext"],
                                         "resources": container["resources"]}]}}
+        # Leave room for the running LLM within the namespace CPU quota.
+        if ns == "inference":
+            pod["spec"]["containers"][0]["resources"]["requests"]["cpu"] = "20m"
         args = ("create", "--dry-run=server", "-f", "-")
         # A valid control must pass admission before either negative result counts.
         kubectl(ns, *args, body=pod)
@@ -100,10 +113,10 @@ def drift():
     ns = "inference"
     key = "platform.ai/drift-test"
     def value():
-        return get(ns, "deployment", NAME)["metadata"]["annotations"].get(key)
+        return get(ns, "deployment", deployment_name(ns))["metadata"]["annotations"].get(key)
 
     require(value() == "managed", "Missing managed test annotation")
-    kubectl(ns, "annotate", "deployment", NAME, key + "=changed", "--overwrite")
+    kubectl(ns, "annotate", "deployment", deployment_name(ns), key + "=changed", "--overwrite")
     require(value() == "changed", "Did not observe drift")
     deadline = time.monotonic() + 780
     while time.monotonic() < deadline:

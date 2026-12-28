@@ -94,7 +94,8 @@ spec:
 
               def check(dst, allowed):
                   # Only a connect timeout after DNS succeeds counts as isolation.
-                  host = socket.gethostbyname(f"platform-acceptance.{dst}.svc.cluster.local")
+                  service = "llm" if dst == "inference" else "platform-acceptance"
+                  host = socket.gethostbyname(f"{service}.{dst}.svc.cluster.local")
                   conn = HTTPConnection(host, 8080, timeout=2)
                   try:
                       try:
@@ -103,8 +104,10 @@ spec:
                           return not allowed
                       if not allowed:
                           return False
-                      conn.request("GET", "/ready")
+                      conn.request("GET", "/health" if dst == "inference" else "/ready")
                       resp = conn.getresponse()
+                      if dst == "inference":
+                          return resp.status == 200
                       return resp.status == 200 and resp.read() == f"{dst} {version}".encode()
                   finally:
                       conn.close()

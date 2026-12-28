@@ -1,0 +1,107 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llm
+  annotations:
+    platform.ai/drift-test: managed
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: llm
+  template:
+    metadata:
+      labels:
+        app: llm
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+        - name: weights
+          emptyDir:
+            sizeLimit: 1Gi
+      initContainers:
+        - name: install-approved
+          image: acrnipunailabsdev.azurecr.io/inference/weights@sha256:715f67940d838a57297b6a127a7aaeb4c2842d09f196b259e43bbe0c9b83e8a9
+          imagePullPolicy: IfNotPresent
+          securityContext: &restricted
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - name: weights
+              mountPath: /models
+          command:
+            - sh
+            - -ec
+          args:
+            - |
+              echo "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db  /tmp/model.gguf" | sha256sum -c -
+              cp /tmp/model.gguf /models/model.gguf
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+              ephemeral-storage: 1Gi
+            limits:
+              cpu: 500m
+              memory: 768Mi
+              ephemeral-storage: 2Gi
+      containers:
+        - name: server
+          image: acrnipunailabsdev.azurecr.io/inference/runtime@sha256:46930537aa4faf65fca15216f39a76934dd43381f30da79ee821a3039b55717d
+          securityContext: *restricted
+          env:
+            - name: LLAMA_ARG_N_GPU_LAYERS
+              value: '0'
+          args:
+            - --model
+            - /models/model.gguf
+            - --alias
+            - qwen
+            - --host
+            - 0.0.0.0
+            - --port
+            - '8080'
+            - --ctx-size
+            - '4096'
+            - --parallel
+            - '1'
+            - --threads
+            - '2'
+            - --metrics
+          volumeMounts:
+            - name: weights
+              mountPath: /models
+              readOnly: true
+          resources:
+            requests:
+              cpu: '1'
+              memory: 1Gi
+              ephemeral-storage: 1Gi
+            limits:
+              cpu: '2'
+              memory: 2Gi
+              ephemeral-storage: 2Gi
+          startupProbe:
+            httpGet: &health
+              path: /health
+              port: 8080
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: *health
+            timeoutSeconds: 5
+          ports:
+            - name: http
+              containerPort: 8080
+  revisionHistoryLimit: 2

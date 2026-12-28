@@ -9,7 +9,7 @@ This repository defines the shared dev cluster and the workloads that Flux deplo
 ```mermaid
 flowchart TD
     TF["Azure DevOps: terraform-infra"] -->|Terraform apply| Azure["AKS, ACR, managed identities and vaults"]
-    TF -->|Identity changes| IdentityPR["Identity manifest PR"]
+    TF -->|When access settings change| IdentityPR["Workload Identity & Access Configuration PR"]
     CI["kubernetes-ai-inference pipeline"] -->|PublishDev| Registry["Dev ACR: weights and CPU runtime"]
     CI -->|PromoteDev| ImagePR["Image digests and model checksum PR"]
     IdentityPR -->|Review and merge| Main["ai-platform-infrastructure / main"]

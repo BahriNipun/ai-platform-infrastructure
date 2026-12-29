@@ -63,8 +63,16 @@ update and gateway restart. The two passwords rotate independently.
 
 ## Data retention
 
-The database shares the platform resource group and VNet. Replacing just AKS
-does not require deleting it. Terraform prevent_destroy protects the database
-and server, including during normal platform teardown. To decommission, export and test a restore outside this sandbox,
-review removal of both lifecycle protections and inspect a destruction plan
-before applying. Direct resource group deletion bypasses Terraform protection.
+Export and test a restore outside the sandbox before deletion. Stop LiteLLM
+and disconnect other database clients. Both destructive actions run without
+another prompt in the platform Terraform pipeline.
+
+- `destroy-database` targets only the LiteLLM database. The pipeline applies
+  the saved plan only when exactly that database will be deleted. The server,
+  network, Key Vault URL and backend remain in place. Server charges continue.
+  The next platform `apply` recreates an empty database. Reapply the SQL grants
+  and restore data or run migrations before restarting LiteLLM.
+- `destroy` tears down the dev platform including PostgreSQL, AKS and the
+  registry. Include backend also removes Terraform storage and state history.
+
+Use the lifecycle stop action to pause compute while retaining data.

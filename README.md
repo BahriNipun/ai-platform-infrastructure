@@ -31,8 +31,8 @@ Application rollouts and vault checks both depend on the infrastructure layer. A
 ## PostgreSQL for LiteLLM
 
 [Dev PostgreSQL setup and costs](docs/postgresql.md) covers the private Flexible Server,
-Key Vault connection URL and lifecycle. PostgreSQL is required for LiteLLM. Once provisioned,
-Terraform deletion protection blocks normal sandbox destruction until explicitly removed.
+Key Vault connection URL and lifecycle. PostgreSQL is required for LiteLLM. Both database-only
+and full dev teardown delete LiteLLM data. Back up first.
 
 ## Run the sandbox
 
@@ -44,10 +44,11 @@ Use the [Azure DevOps setup guide](docs/setup.md) to configure the shared `sc-de
 | Preview changes and monthly cost | [terraform-infra](pipelines/terraform-infra.yml) | `plan` |
 | Deploy the platform | terraform-infra | `apply` |
 | Pause or resume AKS | [cluster-lifecycle](pipelines/cluster-lifecycle.yml) | `stop` or `start` |
+| Delete only the LiteLLM database and retain the server | terraform-infra | `destroy-database` |
 | Delete dev and keep Terraform storage | terraform-infra | `destroy` |
 | Delete dev and both Terraform states | terraform-infra | `destroy` with **Include backend** |
 
-**Apply and destroy run without a second prompt.** Apply creates a fresh plan and can replace resources. Full teardown deletes both resource groups, registry images and state history. Keep backups outside the sandbox. To rebuild, restore the [first-run permissions](docs/setup.md#terraform-owns-both-resource-groups) and start with bootstrap.
+**Apply and both destroy actions run without a second prompt.** Apply creates a fresh plan and can replace resources. Full teardown deletes both resource groups, registry images and state history. Keep backups outside the sandbox. To rebuild, restore the [first-run permissions](docs/setup.md#terraform-owns-both-resource-groups) and start with bootstrap.
 
 Stopping AKS leaves billable resources in place. See [shutdown and session expiry](docs/lifecycle.md), [costs and teardown](docs/provisioning.md), [architecture](docs/foundation.md) and [requirements](REQUIREMENTS.md).
 

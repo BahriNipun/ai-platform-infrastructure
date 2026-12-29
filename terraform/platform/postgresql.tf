@@ -40,6 +40,6 @@ variable "litellm_db_password" {
 resource "azurerm_key_vault_secret" "litellm_database_url" {
   name             = "litellm-database-url"
   key_vault_id     = azurerm_key_vault.workload["gateway"].id
-  value_wo         = "postgresql://litellm:${var.litellm_db_password}@${module.postgresql.connection.host}:5432/litellm?sslmode=require"
+  value_wo         = "postgresql://litellm:${var.litellm_db_password}@${module.postgresql.server_host}:5432/litellm?sslmode=require"
   value_wo_version = local.env.postgresql.app_password_version
 }

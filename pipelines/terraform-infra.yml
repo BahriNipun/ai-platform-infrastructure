@@ -6,7 +6,7 @@ parameters:
     displayName: Terraform action
     type: string
     default: plan
-    values: [plan, apply, destroy]
+    values: [plan, apply, destroy-database, destroy]
   - name: includeBackend
     displayName: "Include backend (destroy only) — permanently delete Terraform state"
     type: boolean
@@ -95,6 +95,17 @@ stages:
                     displayName: Terraform (${{ parameters.action }})
                     ${{ if eq(parameters.action, 'plan') }}:
                       command: terraform plan -lock-timeout=2m
+                    ${{ elseif eq(parameters.action, 'destroy-database') }}:
+                      command: |
+                        target=module.postgresql.azurerm_postgresql_flexible_server_database.litellm
+                        plan=$(mktemp "$AGENT_TEMPDIRECTORY/database-plan.XXXXXXXX")
+                        trap 'rm -f "$plan"' EXIT
+                        terraform plan -destroy -target="$target" -out="$plan" -lock-timeout=2m
+                        terraform show -json "$plan" | jq -e --arg target "$target" '
+                          [.resource_changes[]? | select(.mode == "managed" and .change.actions != ["no-op"])
+                           | {address, actions: .change.actions}] == [{address: $target, actions: ["delete"]}]
+                        ' >/dev/null || { echo "Expected exactly one LiteLLM database deletion. No changes applied."; exit 1; }
+                        terraform apply -lock-timeout=2m "$plan"
                     ${{ else }}:
                       command: terraform ${{ parameters.action }} -auto-approve -lock-timeout=2m
 

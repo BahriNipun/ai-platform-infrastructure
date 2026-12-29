@@ -63,8 +63,7 @@ resource "azurerm_postgresql_flexible_server" "dev" {
   depends_on = [azurerm_private_dns_zone_virtual_network_link.database]
 
   lifecycle {
-    prevent_destroy = true
-    ignore_changes  = [zone]
+    ignore_changes = [zone]
   }
 }
 
@@ -73,10 +72,11 @@ resource "azurerm_postgresql_flexible_server_database" "litellm" {
   server_id = azurerm_postgresql_flexible_server.dev.id
   collation = "en_US.utf8"
   charset   = "UTF8"
+}
 
-  lifecycle {
-    prevent_destroy = true
-  }
+# Keep the Key Vault URL independent of database-only teardown.
+output "server_host" {
+  value = azurerm_postgresql_flexible_server.dev.fqdn
 }
 
 output "connection" {

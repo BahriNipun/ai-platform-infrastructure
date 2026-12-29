@@ -2,7 +2,7 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: agents
-nameSuffix: -f93c23f430c4
+nameSuffix: -5b71642b2719
 resources:
   - ../base
 patches:
@@ -18,7 +18,7 @@ patches:
               - name: check
                 env:
                   - name: EXPECTED_CLIENT_ID
-                    value: "fd28d306-1d9b-4987-b777-3f46ce7c7cc3"
+                    value: "0b8233c0-75b2-4dbf-b5e2-86bb52f92f94"
                   - name: OWN_VAULT
                     value: "https://kv-agents-9b8ce404f9.vault.azure.net/"
                   - name: OTHER_VAULT

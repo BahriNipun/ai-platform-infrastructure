@@ -39,6 +39,31 @@ stages:
                 - checkout: self
                   persistCredentials: false
 
+                - bash: |
+                    python3 - <<'PY'
+                    import os
+                    import re
+
+                    admin = os.environ.get("POSTGRES_ADMIN_PASSWORD", "")
+                    app = os.environ.get("LITELLM_DB_PASSWORD", "")
+                    errors = []
+                    if not admin or admin.startswith("$("):
+                        errors.append("POSTGRES_ADMIN_PASSWORD is missing or unresolved.")
+                    elif len(admin) < 20:
+                        errors.append("POSTGRES_ADMIN_PASSWORD must contain at least 20 characters.")
+                    if not app or app.startswith("$("):
+                        errors.append("LITELLM_DB_PASSWORD is missing or unresolved.")
+                    elif not re.fullmatch(r"[A-Za-z0-9_-]{32,100}", app) or app == admin:
+                        errors.append("LITELLM_DB_PASSWORD must be distinct and use 32-100 letters, digits, underscores or hyphens.")
+                    for error in errors:
+                        print("##vso[task.logissue type=error]" + error + " Check terraform-infra secret variables.")
+                    raise SystemExit(bool(errors))
+                    PY
+                  displayName: Check PostgreSQL secret variables
+                  env:
+                    POSTGRES_ADMIN_PASSWORD: $(POSTGRES_ADMIN_PASSWORD)
+                    LITELLM_DB_PASSWORD: $(LITELLM_DB_PASSWORD)
+
                 - template: templates/install-terraform.yml
 
                 - ${{ if ne(parameters.action, 'destroy') }}:

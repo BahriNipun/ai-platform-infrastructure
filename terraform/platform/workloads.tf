@@ -14,12 +14,11 @@ resource "azurerm_user_assigned_identity" "runtime" {
 resource "azurerm_federated_identity_credential" "runtime" {
   for_each = azurerm_user_assigned_identity.runtime
 
-  name                = local.service_account
-  resource_group_name = each.value.resource_group_name
-  parent_id           = each.value.id
-  issuer              = module.platform.oidc_issuer_url
-  subject             = "system:serviceaccount:${each.key}:${local.service_account}"
-  audience            = ["api://AzureADTokenExchange"]
+  name      = local.service_account
+  parent_id = each.value.id
+  issuer    = module.platform.oidc_issuer_url
+  subject   = "system:serviceaccount:${each.key}:${local.service_account}"
+  audience  = ["api://AzureADTokenExchange"]
 }
 
 resource "azurerm_key_vault" "workload" {

@@ -14,6 +14,7 @@ run "private_database" {
   }
   assert {
     condition = (
+      contains(azurerm_subnet.database.service_endpoints, "Microsoft.Storage") &&
       !azurerm_postgresql_flexible_server.dev.public_network_access_enabled &&
       azurerm_postgresql_flexible_server.dev.storage_mb == 32768 &&
       azurerm_postgresql_flexible_server.dev.sku_name == "B_Standard_B1ms" &&

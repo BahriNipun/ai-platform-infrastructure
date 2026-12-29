@@ -20,6 +20,7 @@ resource "azurerm_subnet" "database" {
   resource_group_name  = var.resource_group
   virtual_network_name = basename(var.vnet_id)
   address_prefixes     = [var.settings.subnet]
+  service_endpoints    = ["Microsoft.Storage"]
 
   delegation {
     name = "postgresql"

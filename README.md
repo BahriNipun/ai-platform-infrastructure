@@ -28,6 +28,12 @@ flowchart TD
 
 Application rollouts and vault checks both depend on the infrastructure layer. A healthy inference pod can coexist with failed identity Jobs. Check both branches when investigating overall GitOps compliance.
 
+## PostgreSQL for LiteLLM
+
+[Dev PostgreSQL setup and costs](docs/postgresql.md) covers the private Flexible Server,
+Key Vault connection URL and lifecycle. PostgreSQL is required for LiteLLM. Once provisioned,
+Terraform deletion protection blocks normal sandbox destruction until explicitly removed.
+
 ## Run the sandbox
 
 Use the [Azure DevOps setup guide](docs/setup.md) to configure the shared `sc-dev` service connection and a single `dev` environment with an exclusive lock. The infrastructure Terraform root is [terraform/platform](terraform/platform). Edit [variables.yml](environments/dev/variables.yml) for Azure IDs, names, regions, networking and capacity. The infrastructure pipeline defaults to Kubernetes 1.36.6. Set `aksVersion` to override it with an exact GA patch supported in North Europe.

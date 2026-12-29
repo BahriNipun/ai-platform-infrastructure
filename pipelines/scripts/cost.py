@@ -28,6 +28,18 @@ METERS = {
 }
 
 
+POSTGRES_METERS = {
+    "PostgreSQL B1ms": ("Azure Database for PostgreSQL",
+        "productName eq 'Azure Database for PostgreSQL Flexible Server Burstable BS Series Compute'",
+        "B1MS", "1 Hour", lambda e, h: h),
+    "PostgreSQL storage": ("Azure Database for PostgreSQL",
+        "productName eq 'Azure Database for PostgreSQL Flex Server Storage'",
+        "Storage Data Stored", "1 GB/Month", lambda e, h: 32),
+    "Private DNS zone": ("Azure DNS", "meterName eq 'Private Zone'",
+        "Private Zone", "1", lambda e, h: 1),
+}
+
+
 def prices(region, service, predicate):
     query = (f"armRegionName eq '{region}' and serviceName eq '{service}' "
              f"and priceType eq 'Consumption' and {predicate}")
@@ -72,13 +84,14 @@ def report(env, fetch=prices):
             totals[i] += amount
         priced.append(f"| {label} | " + " | ".join(f"{n:.2f}" for n in amounts) + " |")
 
-    for label, (service, predicate, meter, unit, quantity) in METERS.items():
+    meters = METERS | POSTGRES_METERS
+    for label, (service, predicate, meter, unit, quantity) in meters.items():
         try:
-            region = "Global" if service == "Load Balancer" else env["region"]
+            region = {"Load Balancer": "Global", "Azure DNS": ""}.get(service, env["region"])
             predicate = predicate.format(vm_size=env["capacity"]["vm_size"])
             row = select(fetch(region, service, predicate), meter, unit)
             rate = row["retailPrice"]
-            add(f"{label} ({region}, {rate} per {unit}, {row['meterId']})",
+            add(f"{label} ({region or 'global'}, {rate} per {unit}, {row['meterId']})",
                 [rate * quantity(env, h) for h in SCENARIOS])
         except (HTTPException, OSError, ValueError, KeyError, TypeError) as error:
             missing.append(f"{label} ({type(error).__name__})")
@@ -104,6 +117,8 @@ def report(env, fetch=prices):
                   "Excludes bandwidth, processed data, blob operations and retained versions.",
                   "Ephemeral OS disks have no separate charge. Networking and registry are modeled for the full month. "
                   "Usage, taxes and negotiated discounts may change actual charges."])
+    lines.append("PostgreSQL assumes the same compute hours as AKS. Storage and DNS persist. "
+                 "Excludes DNS queries and backup overage. Azure restarts stopped servers after seven days.")
     return "\n".join(lines), warnings
 
 

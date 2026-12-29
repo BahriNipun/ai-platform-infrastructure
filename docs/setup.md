@@ -33,6 +33,8 @@ Set `variables.serviceConnection` to the Azure DevOps service connection name. K
 
 Have a subscription administrator register Microsoft.Storage, Microsoft.Network, Microsoft.Compute, Microsoft.ContainerService, Microsoft.ContainerRegistry and Microsoft.ManagedIdentity.
 
+For PostgreSQL permissions and pipeline secrets, see the [database setup](postgresql.md).
+
 ### Terraform owns both resource groups
 
 Leave both groups absent for a fresh installation. Names and location come from [variables.yml](../environments/dev/variables.yml). Bootstrap creates `azurerm_resource_group.state` and protects it against destruction. Dev creates `module.platform.azurerm_resource_group.dev` in its own state. Infrastructure destroy preserves the backend unless you select Include backend. [Full sandbox teardown](provisioning.md#final-backend-decommission) requires deletion rights over both groups, plus blob access to all backend containers. Reserve both groups exclusively for their owning roots.

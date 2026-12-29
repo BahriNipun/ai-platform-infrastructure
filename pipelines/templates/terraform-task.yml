@@ -24,6 +24,8 @@ steps:
     env:
       SYSTEM_ACCESSTOKEN: $(System.AccessToken)
       SYSTEM_OIDCREQUESTURI: $(System.OidcRequestUri)
+      TF_VAR_litellm_db_password: $(LITELLM_DB_PASSWORD)
+      TF_VAR_postgres_admin_password: $(POSTGRES_ADMIN_PASSWORD)
       TF_VAR_kubernetes_version: $(resolvedAksVersion)
       ARM_USE_OIDC: 'true'
       ARM_USE_AZUREAD: 'true'

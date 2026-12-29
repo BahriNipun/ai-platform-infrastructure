@@ -54,6 +54,28 @@ def session(env, action, cluster, run_id):
     return current == marker
 
 
+def database_power(env, action, polls=30):
+    name = env["postgresql"]["name"]
+    args = ("-g", env["platform"]["resource_group"], "-n", name)
+    target = "Ready" if action == "start" else "Stopped"
+    issued = False
+    for attempt in range(polls):
+        if attempt:
+            time.sleep(10)
+        server = az("postgres", "flexible-server", "show", *args)
+        require(server["name"] == name and server["location"] == env["region"],
+                "Unexpected PostgreSQL target")
+        state = server["state"]
+        print(f"{name} state={state}", flush=True)
+        if action == "status" or state == target:
+            return
+        if not issued and state in ("Ready", "Stopped"):
+            command = "start" if action == "start" else "stop"
+            az("postgres", "flexible-server", command, *args)
+            issued = True
+    raise TimeoutError(f"PostgreSQL did not reach {target}")
+
+
 def reconcile(env, action, run_id, polls=60):
     require(action in {"status", "start", "stop", "expire"}, "Invalid power action")
     names = env["platform"]
@@ -71,6 +93,7 @@ def reconcile(env, action, run_id, polls=60):
         state = cluster["provisioningState"]
         print(f"{names['cluster']} power={power} provisioning={state}", flush=True)
         if action == "status":
+            database_power(env, action)
             return
         require(state not in ("Failed", "Canceled"), "AKS provisioning needs operator attention")
         if state != "Succeeded":
@@ -81,7 +104,11 @@ def reconcile(env, action, run_id, polls=60):
                 print("Session superseded. No shutdown requested.")
                 return
             checked_session = True
+            if action == "start":
+                database_power(env, action)
         if power == target:
+            if action in ("stop", "expire"):
+                database_power(env, "stop")
             print(f"Confirmed Azure power state {target}.")
             return
         if not issued:

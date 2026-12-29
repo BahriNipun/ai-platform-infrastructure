@@ -1,0 +1,70 @@
+# Private PostgreSQL for LiteLLM
+
+The platform Terraform pipeline owns this dev dependency. The gateway release
+pipeline only promotes its application image. Local Compose remains independent.
+
+## Cost decision
+
+The platform always provisions PostgreSQL and includes it in the cost report. North Europe [Azure retail prices](https://prices.azure.com/api/retail/prices)
+checked on 2026-12-29 give these approximate monthly amounts in EUR.
+
+| Compute hours | PostgreSQL compute | Disk and private DNS | Added | Platform subtotal |
+|---|---:|---:|---:|---:|
+| 0 | 0.00 | 4.15 | 4.15 | 28.75 |
+| 20 | 0.33 | 4.15 | 4.47 | 33.67 |
+| 730 | 11.98 | 4.15 | 16.12 | 208.41 |
+
+Totals use unrounded rates. The €30 threshold is advisory. DNS queries, extra
+backup storage, network usage, pipeline capacity and taxes can add charges.
+The estimate assumes AKS and PostgreSQL have equal compute hours. The B1ms
+server uses 32 GiB fixed storage, seven days of local backups and no HA.
+Monitor disk usage and burst credits. Storage will not grow automatically.
+
+Use the existing cluster-lifecycle pipeline. Start brings PostgreSQL up first.
+Stop and session expiry stop AKS first, then PostgreSQL. The 20:00 Amsterdam
+schedule also checks the database when AKS is already stopped. Keep that
+schedule active because [Azure restarts stopped servers after seven days](https://learn.microsoft.com/en-us/azure/postgresql/configure-maintain/how-to-stop-server).
+Check both states after any failed operation or infrastructure apply.
+A newly provisioned server starts running immediately.
+
+## Provision through the platform pipeline
+
+1. Confirm Microsoft.DBforPostgreSQL registration and B1ms availability in
+   North Europe. Grant sc-dev the required Flexible Server management and
+   power operations, subnet delegation, private DNS zone and link operations,
+   and secret management on the gateway vault. The runtime keeps read access.
+2. Set protected secret variables on terraform-infra for POSTGRES_ADMIN_PASSWORD
+   (20+ characters meeting Azure password rules) and LITELLM_DB_PASSWORD
+   (a distinct random 32–100 character value using letters, digits, _ or -).
+   Both use ephemeral inputs and write-only provider arguments. Retain the
+   originals in a secure credential store. Never commit or log them.
+3. Check the server name in environments/dev/variables.yml is available. Run terraform-infra plan, inspect
+   costs and changes, then apply. The private subnet is 10.40.1.0/27. The
+   gateway policy permits LiteLLM egress to that subnet on TCP 5432.
+4. Terraform creates the litellm database and writes litellm-database-url
+   to the gateway vault. Azure resource management cannot create SQL logins.
+   From a private client with DNS access, inject LITELLM_DB_PASSWORD securely
+   and run the following with the administrator credential supplied through
+   a protected PostgreSQL password file. Use the host from the postgresql
+   Terraform output and a trusted CA bundle.
+
+   ```sh
+   psql "host=$PGHOST dbname=litellm user=platformadmin sslmode=verify-full" -X -f pipelines/scripts/litellm-role.sql
+   ```
+
+5. Check login and schema migration access as litellm. Deliver the vault URL
+   as DATABASE_URL alongside LITELLM_MASTER_KEY in the gateway litellm-runtime
+   Secret before enabling gateway replicas. Secret synchronization is separate
+   from this infrastructure change. Never give LiteLLM the administrator login.
+
+Increment password_version for administrator rotation. For application
+rotation coordinate the SQL change, app_password_version increment, vault
+update and gateway restart. The two passwords rotate independently.
+
+## Data retention
+
+The database shares the platform resource group and VNet. Replacing just AKS
+does not require deleting it. Terraform prevent_destroy protects the database
+and server, including during normal platform teardown. To decommission, export and test a restore outside this sandbox,
+review removal of both lifecycle protections and inspect a destruction plan
+before applying. Direct resource group deletion bypasses Terraform protection.

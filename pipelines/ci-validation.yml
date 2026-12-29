@@ -26,3 +26,9 @@ stages:
 
           - bash: python3 pipelines/scripts/test-network.py
             displayName: Verify tenant isolation and paired traffic rules
+
+          - bash: terraform -chdir=terraform/platform test
+            displayName: Plan private PostgreSQL with a mock Azure provider
+
+          - bash: python3 pipelines/scripts/test-postgresql.py
+            displayName: Verify PostgreSQL costs and power transitions

@@ -1,0 +1,45 @@
+variable "postgres_admin_password" {
+  type      = string
+  sensitive = true
+  ephemeral = true
+  validation {
+    condition = (
+      length(var.postgres_admin_password) >= 20 &&
+      !startswith(var.postgres_admin_password, "$(")
+    )
+    error_message = "Set the secret POSTGRES_ADMIN_PASSWORD (20+ characters)."
+  }
+}
+
+module "postgresql" {
+  source         = "../modules/postgresql"
+  resource_group = module.platform.contract.resource_group
+  region         = local.env.region
+  vnet_id        = module.platform.virtual_network_id
+  settings       = local.env.postgresql
+  admin_password = var.postgres_admin_password
+}
+
+output "postgresql" {
+  value = module.postgresql.connection
+}
+
+variable "litellm_db_password" {
+  type      = string
+  sensitive = true
+  ephemeral = true
+  validation {
+    condition = (
+      can(regex("^[A-Za-z0-9_-]{32,100}$", var.litellm_db_password)) &&
+      var.litellm_db_password != var.postgres_admin_password
+    )
+    error_message = "Set a distinct secret LITELLM_DB_PASSWORD with 32-100 URL-safe letters, digits, underscores or hyphens."
+  }
+}
+
+resource "azurerm_key_vault_secret" "litellm_database_url" {
+  name             = "litellm-database-url"
+  key_vault_id     = azurerm_key_vault.workload["gateway"].id
+  value_wo         = "postgresql://litellm:${var.litellm_db_password}@${module.postgresql.connection.host}:5432/litellm?sslmode=require"
+  value_wo_version = local.env.postgresql.app_password_version
+}

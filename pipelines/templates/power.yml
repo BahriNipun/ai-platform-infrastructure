@@ -8,7 +8,7 @@ parameters:
 jobs:
   - deployment: ClusterPower
     environment: dev
-    timeoutInMinutes: 55
+    timeoutInMinutes: 80
     strategy:
       runOnce:
         deploy:
@@ -18,9 +18,9 @@ jobs:
               persistCredentials: false
             - template: install-terraform.yml
             - task: AzureCLI@2
-              displayName: Check and reconcile AKS power state
+              displayName: Check and reconcile AKS and PostgreSQL power state
               retryCountOnTaskFailure: 1
-              timeoutInMinutes: 24
+              timeoutInMinutes: 35
               inputs:
                 connectedServiceNameARM: ${{ parameters.serviceConnection }}
                 visibleAzLogin: false
@@ -30,11 +30,11 @@ jobs:
               env:
                 REQUESTED_ACTION: ${{ parameters.action }}
                 CRON_SLOT: $(Build.CronSchedule.DisplayName)
-            - bash: timeout 60s python3 -B pipelines/scripts/cost.py
+            - bash: timeout 90s python3 -B pipelines/scripts/cost.py
               displayName: Report retained monthly costs in EUR
               condition: and(succeeded(), eq(variables['reportResidual'], 'yes'))
               continueOnError: true
             - bash: |
-                echo '##vso[task.logissue type=error]AKS lifecycle failed. Check Azure power state and retry the requested operation. Compute may still be billed.'
+                echo '##vso[task.logissue type=error]Dev lifecycle failed. Check Azure power state and retry the requested operation. Compute may still be billed.'
               condition: failed()
               displayName: Flag lifecycle failure

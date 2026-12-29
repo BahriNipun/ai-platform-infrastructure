@@ -45,6 +45,12 @@ variables:
       dns: 10.41.0.10
       pods: 10.42.0.0/16
       connected_ranges: []
+    # Persistent LiteLLM dependency. Compute follows the AKS lifecycle.
+    postgresql:
+      name: psql-nipunailabs-dev
+      subnet: 10.40.1.0/27
+      password_version: 1
+      app_password_version: 1
     cost:
       threshold_eur: 30
       state_gb: 1

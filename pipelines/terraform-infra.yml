@@ -42,7 +42,7 @@ stages:
                 - template: templates/install-terraform.yml
 
                 - ${{ if ne(parameters.action, 'destroy') }}:
-                    - bash: timeout 60s python3 -B pipelines/scripts/cost.py
+                    - bash: timeout 90s python3 -B pipelines/scripts/cost.py
                       continueOnError: true
                       displayName: Estimate monthly EUR retail costs
                     - publish: $(Agent.TempDirectory)/cost.md

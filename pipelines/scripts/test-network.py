@@ -40,7 +40,21 @@ class NetworkTests(unittest.TestCase):
     def test_inventory(self):
         names = {"default-deny", "allow-dns", "identity-https",
                  "application-traffic", "allow-platform-metrics"}
-        self.assertEqual(set(self.policies), {(ns, name) for ns in TENANTS for name in names})
+        self.assertEqual(set(self.policies), {(ns, name) for ns in TENANTS for name in names}
+                         | {("gateway", "litellm-postgresql")})
+
+    def test_postgresql(self):
+        from pathlib import Path
+        config = yaml.safe_load(Path("environments/dev/variables.yml").read_text())
+        env = yaml.safe_load(config["variables"]["infrastructure"])
+        subnet = ipaddress.IPv4Network(env["postgresql"]["subnet"])
+        self.assertTrue(subnet.subnet_of(ipaddress.IPv4Network(env["network"]["vnet"])))
+        self.assertFalse(subnet.overlaps(ipaddress.IPv4Network(env["network"]["subnet"])))
+        self.assertEqual(self.policies["gateway", "litellm-postgresql"], {
+            "podSelector": {"matchLabels": {"app.kubernetes.io/instance": "litellm"}},
+            "policyTypes": ["Egress"],
+            "egress": [{"to": [{"ipBlock": {"cidr": str(subnet)}}],
+                        "ports": [{"protocol": "TCP", "port": 5432}]}]})
 
     def test_shared_exceptions(self):
         for ns in TENANTS:

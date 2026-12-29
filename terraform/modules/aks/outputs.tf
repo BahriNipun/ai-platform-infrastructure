@@ -14,3 +14,7 @@ output "contract" {
     region                = local.region
   }
 }
+
+output "virtual_network_id" {
+  value = azurerm_virtual_network.dev.id
+}

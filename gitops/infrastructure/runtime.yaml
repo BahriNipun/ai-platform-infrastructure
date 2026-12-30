@@ -52,3 +52,30 @@ metadata:
   annotations:
     azure.workload.identity/client-id: "e8e95738-9e72-489a-8b68-68f5b0727097"
 automountServiceAccountToken: false
+---
+apiVersion: secrets-store.csi.x-k8s.io/v1
+kind: SecretProviderClass
+metadata:
+  name: litellm-runtime
+  namespace: gateway
+spec:
+  provider: azure
+  parameters:
+    usePodIdentity: "false"
+    clientID: "304ccf35-b7b9-4e86-9f47-c2d3e5341fc1"
+    keyvaultName: "kv-gateway-3792e01f44"
+    tenantId: "40bf7642-4a94-438c-bbc1-4e4feeaeda86"
+    objects: |
+      array:
+        - |
+          objectName: litellm-database-url
+          objectType: secret
+        - |
+          objectName: litellm-master-key
+          objectType: secret
+  secretObjects:
+    - secretName: litellm-runtime
+      type: Opaque
+      data:
+        - {objectName: litellm-database-url, key: DATABASE_URL}
+        - {objectName: litellm-master-key, key: LITELLM_MASTER_KEY}

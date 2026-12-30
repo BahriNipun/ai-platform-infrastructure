@@ -14,8 +14,7 @@ kind: Deployment
 metadata:
   name: litellm
 spec:
-  # Enable after the runtime Secret and database connectivity are provisioned.
-  replicas: 0
+  replicas: 1
   selector:
     matchLabels:
       app.kubernetes.io/instance: litellm

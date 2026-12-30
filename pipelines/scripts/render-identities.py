@@ -105,7 +105,7 @@ patches:
         # Job pod templates are immutable. Flux prunes the previous revision.
         revision = hashlib.sha256((base + patch + policy).encode()).hexdigest()[:12]
         write(checks / ns / "kustomization.yaml", kustomization +
-              f"namespace: {ns}\nnameSuffix: -{revision}\n" + patch)
+              f"namespace: {ns}\nnameSuffix: \"-{revision}\"\n" + patch)
     write(gitops / "infrastructure/runtime.yaml", "---\n".join(accounts))
 
 

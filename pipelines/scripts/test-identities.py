@@ -11,18 +11,22 @@ import yaml
 
 def manifests(layer):
     return list(yaml.safe_load_all(subprocess.check_output(
-        ["kubectl", "kustomize", "gitops/" + layer])))
+        ["kubectl", "kustomize", layer])))
 
 
 class IdentityTests(unittest.TestCase):
+    def test_retired_checks(self):
+        self.assertFalse(manifests("gitops/identity-checks"))
+        self.assertNotIn("identity-checks", [m["metadata"]["name"] for m in manifests("gitops/dev")])
+
     def test_wiring(self):
-        names = {m["metadata"]["name"] for m in manifests("tenants") if m["kind"] == "Namespace"}
+        names = {m["metadata"]["name"] for m in manifests("gitops/tenants") if m["kind"] == "Namespace"}
         accounts = {m["metadata"]["namespace"]: m["metadata"]["annotations"]["azure.workload.identity/client-id"]
-                    for m in manifests("infrastructure") if m["kind"] == "ServiceAccount"
+                    for m in manifests("gitops/infrastructure") if m["kind"] == "ServiceAccount"
                     and m["metadata"]["name"] == "runtime"}
         self.assertEqual(names, set(accounts))
         self.assertEqual(len(names), len(set(accounts.values())))
-        jobs = manifests("identity-checks")
+        jobs = manifests("pipelines/fixtures/identity-checks")
         self.assertCountEqual(names, [job["metadata"]["namespace"] for job in jobs])
         own, other = [], []
         for job in jobs:
@@ -37,12 +41,12 @@ class IdentityTests(unittest.TestCase):
             own.append(env["OWN_VAULT"])
             other.append(env["OTHER_VAULT"])
         self.assertCountEqual(own, other)
-        policies = manifests("policies")
+        policies = manifests("gitops/policies")
         self.assertCountEqual(names, [p["metadata"]["namespace"] for p in policies
                                       if p["metadata"]["name"] == "identity-https"])
 
     def test_probe(self):
-        code = manifests("identity-checks")[0]["spec"]["template"]["spec"]["containers"][0]["args"][0]
+        code = manifests("pipelines/fixtures/identity-checks")[0]["spec"]["template"]["spec"]["containers"][0]["args"][0]
         env = dict(AZURE_CLIENT_ID="id", EXPECTED_CLIENT_ID="id", AZURE_TENANT_ID="tenant",
                    AZURE_FEDERATED_TOKEN_FILE="fake", OWN_VAULT="https://own", OTHER_VAULT="https://other")
         for own, other, reason, success in [(200, 403, "ForbiddenByRbac", True),

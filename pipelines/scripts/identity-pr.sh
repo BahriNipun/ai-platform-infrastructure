@@ -3,7 +3,7 @@ set -euo pipefail
 repo=BahriNipun/ai-platform-infrastructure
 branch="gitops/identities-$BUILD_BUILDID"
 git add -- gitops/infrastructure/runtime.yaml gitops/policies/base/identity-egress.yaml \
-  gitops/identity-checks/kustomization.yaml gitops/identity-checks/*/kustomization.yaml
+  pipelines/fixtures/identity-checks/kustomization.yaml pipelines/fixtures/identity-checks/*/kustomization.yaml
 if git diff --cached --quiet; then
   echo "Identity manifests are current."
   exit 0

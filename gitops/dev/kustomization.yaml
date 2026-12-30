@@ -5,5 +5,4 @@ resources:
   - tenants.yaml
   - policies.yaml
   - infrastructure.yaml
-  - identity-checks.yaml
   - applications.yaml

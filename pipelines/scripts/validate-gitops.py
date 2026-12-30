@@ -36,8 +36,7 @@ def build(out):
     require(root == "./gitops/dev" and namespace == "platform-gitops", "Unexpected bootstrap")
     bootstrap = subprocess.check_output(["kustomize", "build", root])
     (out / "bootstrap.yaml").write_bytes(bootstrap)
-    expected = {"tenants": None, "policies": "tenants", "infrastructure": "policies",
-                "identity-checks": "infrastructure"}
+    expected = {"tenants": None, "policies": "tenants", "infrastructure": "policies"}
     expected.update({"app-" + ns: "infrastructure" for ns in tenants})
     seen = set()
     objects = {}
@@ -57,7 +56,7 @@ def build(out):
                 and spec["path"] == path and not spec.get("suspend")
                 and spec.get("dependsOn", []) == ([{"name": parent}] if parent else [])
                 and spec["wait"] is True and spec["timeout"]
-                and spec["prune"] is bool(tenant or name == "identity-checks")
+                and spec["prune"] is bool(tenant)
                 and spec.get("targetNamespace") == tenant
                 and spec["serviceAccountName"] == ("reconcile-" + tenant if tenant else "flux-applier"),
                 f"Invalid Flux settings for {name}")

@@ -11,7 +11,7 @@ import yaml
 
 root = Path(__file__).resolve().parents[2]
 gitops = root / "gitops"
-checks = gitops / "identity-checks"
+checks = root / "pipelines/fixtures" / "identity-checks"
 config = yaml.safe_load((root / "environments/dev/variables.yml").read_text())
 dev = yaml.safe_load(config["variables"]["infrastructure"])
 names = sorted(dev["namespaces"])

@@ -40,7 +40,7 @@ def baseline():
               if x["status"]["phase"] == "Active"}
     require(set(TENANTS) <= active, f"Missing active tenants: {set(TENANTS) - active}")
     expected = {"platform-bootstrap", "tenants", "policies", "infrastructure",
-                "identity-checks", *("app-" + ns for ns in TENANTS)}
+                *("app-" + ns for ns in TENANTS)}
     namespace = "platform-gitops"
     revision = get(namespace, "gitrepositories.source.toolkit.fluxcd.io", "platform")["status"]["artifact"]["revision"]
     for obj in get(namespace, "kustomizations.kustomize.toolkit.fluxcd.io")["items"]:

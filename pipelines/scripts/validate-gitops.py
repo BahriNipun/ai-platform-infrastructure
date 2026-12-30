@@ -26,17 +26,20 @@ def require(condition, message):
         raise ValueError(message)
 
 
-PORT_FORWARD = "inference-port-forward"
+PORT_FORWARD_NAMESPACES = {"inference", "gateway"}
 
 
 def valid_port_forward(doc):
+    ns = doc["metadata"].get("namespace")
+    if ns not in PORT_FORWARD_NAMESPACES or doc["metadata"]["name"] != f"{ns}-port-forward":
+        return False
     group = "rbac.authorization.k8s.io"
     if doc["kind"] == "Role":
         return doc.get("rules") == [
             {"apiGroups": [""], "resources": ["pods/portforward"], "verbs": ["create"]}
         ]
     return (doc["kind"] == "RoleBinding"
-            and doc.get("roleRef") == {"apiGroup": group, "kind": "Role", "name": PORT_FORWARD}
+            and doc.get("roleRef") == {"apiGroup": group, "kind": "Role", "name": f"{ns}-port-forward"}
             and doc.get("subjects") == [{"apiGroup": group, "kind": "User",
                                          "name": "nipun@bahrinipungmail.onmicrosoft.com"}])
 
@@ -98,14 +101,16 @@ def build(out):
                      and doc["rules"] == APPLICATION_RULES)
                     or (name == "infrastructure" and kind == "RoleBinding"
                         and meta["name"] == "namespace-reconciler")
-                    or (name == "infrastructure" and ns == "inference"
-                        and meta["name"] == PORT_FORWARD and valid_port_forward(doc))), f"Unexpected RBAC {key}")
+                    or (name == "infrastructure" and valid_port_forward(doc))), f"Unexpected RBAC {key}")
             if tenant:
                 require(ns == tenant and kind in {"Deployment", "Service", "ConfigMap"},
                         f"Unexpected application object {key}")
                 if kind == "Service":
                     require(doc["spec"].get("type", "ClusterIP") == "ClusterIP"
                             and not doc["spec"].get("externalIPs"), f"External Service {key}")
+    for ns in PORT_FORWARD_NAMESPACES:
+        for kind in ("Role", "RoleBinding"):
+            require((kind, ns, f"{ns}-port-forward") in objects, f"Missing port-forward {kind} in {ns}")
     require(seen == set(expected), f"Missing layers {set(expected) - seen}")
     require({n for k, _, n in objects if k == "Namespace"} == tenants | {"database-init"},
             "Namespace drift")

@@ -5,3 +5,4 @@ resources:
   - runtime.yaml
   - database-init.yaml
   - inference-port-forward.yaml
+  - gateway-port-forward.yaml

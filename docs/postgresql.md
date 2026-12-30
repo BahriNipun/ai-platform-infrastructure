@@ -61,10 +61,21 @@ A newly provisioned server starts running immediately.
    Flux policy, role propagation, database power, DNS and credentials before
    retrying apply. An interrupted run may leave a terminated client pod after
    its five-minute deadline. Plan and destroy actions skip initialization.
-7. Deliver the vault URL
-   as DATABASE_URL alongside LITELLM_MASTER_KEY in the gateway litellm-runtime
-   Secret before enabling gateway replicas. Secret synchronization is separate
-   from this infrastructure change. Never give LiteLLM the administrator login.
+7. Apply enables the AKS Key Vault CSI add-on. The pipeline uses sc-dev to
+   list gateway secret metadata and create a random `litellm-master-key` only
+   when absent. Existing keys are preserved. Keep the dev exclusive lock and
+   avoid concurrent manual key changes. The gateway runtime identity reads
+   both secrets from its own vault.
+8. Configure `identityPrToken` on terraform-infra for the infrastructure PR.
+   Merge the generated `gateway/litellm-runtime` SecretProviderClass in
+   `gitops/infrastructure/runtime.yaml` after the add-on is installed. Check
+   `kubectl -n gateway get secretproviderclass litellm-runtime` before changing
+   the LiteLLM replica count from zero to one in a reviewed gateway overlay PR.
+   The first pod mount triggers creation of the Kubernetes Secret. The Secret
+   can disappear when the last consuming pod is removed. Verify rollout with
+   `kubectl -n gateway rollout status deployment/litellm`. Restart the pods
+   after rotating secrets because environment variables are read at startup.
+   Never give LiteLLM the administrator login.
 
 Increment password_version for administrator rotation. For application
 rotation coordinate the SQL change, app_password_version increment, vault

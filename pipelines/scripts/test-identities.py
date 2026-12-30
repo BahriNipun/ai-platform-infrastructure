@@ -1,6 +1,7 @@
 """Offline manifest and probe checks. Never contact Azure or the Kubernetes API."""
 import io
 import os
+import runpy
 import subprocess
 import unittest
 from pathlib import Path
@@ -15,6 +16,42 @@ def manifests(layer):
 
 
 class IdentityTests(unittest.TestCase):
+    def test_master_key(self):
+        ensure = runpy.run_path("pipelines/scripts/ensure-master-key.py")["ensure"]
+        contract = {"namespace": "gateway", "key_vault_uri": "https://kv-gateway-0123456789.vault.azure.net/"}
+        with patch("subprocess.check_output") as metadata, patch("subprocess.run") as create:
+            metadata.return_value = '[{"name":"litellm-master-key","attributes":{"enabled":true}}]'
+            ensure(contract)
+            create.assert_not_called()
+            metadata.return_value = '[{"name":"litellm-master-key","attributes":{"enabled":false}}]'
+            with self.assertRaises(SystemExit):
+                ensure(contract)
+            create.assert_not_called()
+            metadata.return_value = "[]"
+            ensure(contract)
+            args = create.call_args.args[0]
+            self.assertIn("--file", args)
+            self.assertNotIn("--value", args)
+            self.assertFalse(Path(args[args.index("--file") + 1]).exists())
+
+    def test_gateway_secrets(self):
+        render = runpy.run_path("pipelines/scripts/render-identities.py")["gateway_provider"]
+        provider = yaml.safe_load(render("test-id", "https://kv-gateway-0123456789.vault.azure.net/"))
+        self.assertEqual(provider["spec"]["parameters"]["clientID"], "test-id")
+        secret, = provider["spec"]["secretObjects"]
+        self.assertEqual({d["key"]: d["objectName"] for d in secret["data"]},
+                         {"DATABASE_URL": "litellm-database-url", "LITELLM_MASTER_KEY": "litellm-master-key"})
+        gateway, = [d for d in manifests("gitops/applications/gateway")
+                    if d["kind"] == "Deployment" and d["metadata"]["name"] == "litellm"]
+        pod = gateway["spec"]["template"]["spec"]
+        self.assertEqual(pod["serviceAccountName"], "runtime")
+        app = pod["containers"][0]
+        self.assertTrue(app["securityContext"]["readOnlyRootFilesystem"])
+        self.assertEqual(app["envFrom"][0]["secretRef"]["name"], secret["secretName"])
+        volume, = [v for v in pod["volumes"] if "csi" in v]
+        self.assertEqual(volume["csi"]["volumeAttributes"]["secretProviderClass"], provider["metadata"]["name"])
+        self.assertTrue(any(m["name"] == volume["name"] and m["readOnly"] for m in app["volumeMounts"]))
+
     def test_retired_checks(self):
         self.assertFalse(manifests("gitops/identity-checks"))
         self.assertNotIn("identity-checks", [m["metadata"]["name"] for m in manifests("gitops/dev")])

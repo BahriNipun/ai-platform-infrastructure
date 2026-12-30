@@ -19,4 +19,4 @@ git -c credential.helper= -c 'credential.helper=!gh auth git-credential' \
   push "https://github.com/$repo.git" "HEAD:refs/heads/$branch"
 gh pr create --repo "$repo" --base main --head "$branch" \
   --title "Refresh dev workload identity manifests ($BUILD_BUILDID)" \
-  --body "Review the generated service accounts, vault checks and service tag changes from infrastructure run $BUILD_BUILDID. Merge to reconcile through Flux."
+  --body "Review the generated service accounts, gateway Key Vault binding, offline vault fixtures and service tag changes from infrastructure run $BUILD_BUILDID. Merge to reconcile through Flux."

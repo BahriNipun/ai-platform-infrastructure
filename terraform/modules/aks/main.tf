@@ -57,6 +57,11 @@ resource "azurerm_kubernetes_cluster" "dev" {
   oidc_issuer_enabled               = true
   workload_identity_enabled         = true
 
+  key_vault_secrets_provider {
+    secret_rotation_enabled  = true
+    secret_rotation_interval = "2m"
+  }
+
   kubelet_identity {
     client_id                 = azurerm_user_assigned_identity.kubelet.client_id
     object_id                 = azurerm_user_assigned_identity.kubelet.principal_id

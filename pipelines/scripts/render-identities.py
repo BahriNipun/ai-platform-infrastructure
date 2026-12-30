@@ -23,6 +23,38 @@ def write(path, text):
     path.write_text(header + text, encoding="utf-8", newline="\n")
 
 
+def gateway_provider(client, uri):
+    vault = uri.split("/")[2].split(".")[0]
+    tenant = UUID(dev["azure"]["tenant_id"])
+    return f"""apiVersion: secrets-store.csi.x-k8s.io/v1
+kind: SecretProviderClass
+metadata:
+  name: litellm-runtime
+  namespace: gateway
+spec:
+  provider: azure
+  parameters:
+    usePodIdentity: "false"
+    clientID: "{client}"
+    keyvaultName: "{vault}"
+    tenantId: "{tenant}"
+    objects: |
+      array:
+        - |
+          objectName: litellm-database-url
+          objectType: secret
+        - |
+          objectName: litellm-master-key
+          objectType: secret
+  secretObjects:
+    - secretName: litellm-runtime
+      type: Opaque
+      data:
+        - {{objectName: litellm-database-url, key: DATABASE_URL}}
+        - {{objectName: litellm-master-key, key: LITELLM_MASTER_KEY}}
+"""
+
+
 def render(contracts, tags):
     if sorted(contracts) != names or len(names) < 2:
         raise ValueError("Expected exactly the configured dev namespaces")
@@ -106,6 +138,7 @@ patches:
         revision = hashlib.sha256((base + patch + policy).encode()).hexdigest()[:12]
         write(checks / ns / "kustomization.yaml", kustomization +
               f"namespace: {ns}\nnameSuffix: \"-{revision}\"\n" + patch)
+    accounts.append(gateway_provider(clients["gateway"], vaults["gateway"]))
     write(gitops / "infrastructure/runtime.yaml", "---\n".join(accounts))
 
 

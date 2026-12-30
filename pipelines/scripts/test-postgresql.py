@@ -1,4 +1,8 @@
 """Offline dev cost and lifecycle regression tests."""
+import os
+from pathlib import Path
+import runpy
+import subprocess
 import unittest
 from unittest.mock import patch
 
@@ -12,6 +16,35 @@ ENV = {"region": "northeurope", "platform": {"resource_group": "rg", "cluster": 
 
 
 class PostgresTests(unittest.TestCase):
+    def test_bootstrap(self):
+        init = runpy.run_path(str(Path(__file__).with_name("initialize-litellm.py")))
+        admin, app = "admin" * 6, "app" * 12
+        for fail in (True, False):
+            commands = []
+
+            def run(args, **kwargs):
+                commands.append(args[3])
+                self.assertEqual(args[1:3], ["-n", "database-init"])
+                self.assertNotIn(admin, str(args))
+                self.assertNotIn(app, str(args))
+                if args[3] == "create":
+                    self.assertNotIn(admin, kwargs["input"])
+                    self.assertNotIn(app, kwargs["input"])
+                if args[3] == "exec":
+                    self.assertTrue(kwargs["input"].startswith(admin + "\n" + app + "\n"))
+                    self.assertTrue(kwargs["capture_output"])
+                return subprocess.CompletedProcess(args, int(fail and args[3] == "exec"),
+                                                   stdout="pod/litellm-init-test")
+
+            with patch.dict(os.environ, POSTGRES_ADMIN_PASSWORD=admin, LITELLM_DB_PASSWORD=app), \
+                    patch("subprocess.run", side_effect=run):
+                if fail:
+                    with self.assertRaises(SystemExit):
+                        init["main"]()
+                else:
+                    init["main"]()
+            self.assertEqual(commands, ["get", "create", "wait", "exec", "delete"])
+
     def test_estimates(self):
         def fetch(region, service, predicate):
             for _, (kind, query, meter, unit, _) in cost.POSTGRES_METERS.items():

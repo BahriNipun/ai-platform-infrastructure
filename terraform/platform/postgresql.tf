@@ -43,3 +43,11 @@ resource "azurerm_key_vault_secret" "litellm_database_url" {
   value_wo         = "postgresql://litellm:${var.litellm_db_password}@${module.postgresql.server_host}:5432/litellm?sslmode=require"
   value_wo_version = local.env.postgresql.app_password_version
 }
+
+# Only the disposable PostgreSQL client lives in this namespace.
+resource "azurerm_role_assignment" "database_initializer" {
+  scope                = "${module.platform.cluster_id}/namespaces/database-init"
+  role_definition_name = "Azure Kubernetes Service RBAC Writer"
+  principal_id         = local.env.database_initializer_object_id
+  principal_type       = "ServicePrincipal"
+}

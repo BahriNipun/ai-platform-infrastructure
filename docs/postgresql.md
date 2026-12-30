@@ -41,18 +41,27 @@ A newly provisioned server starts running immediately.
 3. Check the server name in environments/dev/variables.yml is available. Run terraform-infra plan, inspect
    costs and changes, then apply. The private subnet is 10.40.1.0/27. The
    gateway policy permits LiteLLM egress to that subnet on TCP 5432.
-4. Terraform creates the litellm database and writes litellm-database-url
-   to the gateway vault. Azure resource management cannot create SQL logins.
-   From a private client with DNS access, inject LITELLM_DB_PASSWORD securely
-   and run the following with the administrator credential supplied through
-   a protected PostgreSQL password file. Use the host from the postgresql
-   Terraform output and a trusted CA bundle.
-
-   ```sh
-   psql "host=$PGHOST dbname=litellm user=platformadmin sslmode=verify-full" -X -f pipelines/scripts/litellm-role.sql
-   ```
-
-5. Check login and schema migration access as litellm. Deliver the vault URL
+4. Merge the Flux infrastructure changes to main before running apply. Keep AKS
+   and PostgreSQL running. The dev service connection needs cluster user
+   credential access and permission to assign Azure Kubernetes Service RBAC
+   Writer on the dedicated `database-init` namespace to its configured Entra
+   service principal object ID. Keep other workloads and Secrets out of this
+   namespace. Writer can manage pods, policies and Secrets there.
+5. On apply, Terraform creates the database and writes `litellm-database-url`
+   to the gateway vault. The hosted agent uses Azure CLI, kubectl and kubelogin
+   to start a temporary PostgreSQL client in AKS. Flux supplies the restricted
+   namespace and a policy allowing DNS and private PostgreSQL egress. The client
+   verifies the server certificate and hostname. Passwords travel over exec
+   stdin and are absent from the pod manifest.
+6. Look for `PASS LiteLLM database login and public schema USAGE and CREATE`.
+   [Initialization](../pipelines/scripts/initialize-litellm.py) runs on every
+   apply. It creates a missing login, reapplies grants and checks the application
+   credentials. A mismatch fails verification without resetting the password.
+   If initialization fails, Terraform changes have already applied. Check the
+   Flux policy, role propagation, database power, DNS and credentials before
+   retrying apply. An interrupted run may leave a terminated client pod after
+   its five-minute deadline. Plan and destroy actions skip initialization.
+7. Deliver the vault URL
    as DATABASE_URL alongside LITELLM_MASTER_KEY in the gateway litellm-runtime
    Secret before enabling gateway replicas. Secret synchronization is separate
    from this infrastructure change. Never give LiteLLM the administrator login.

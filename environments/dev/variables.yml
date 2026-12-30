@@ -6,6 +6,8 @@ variables:
       subscription_id: "bf0f6779-86d2-467e-8226-10f92a8ad378"
       tenant_id: "40bf7642-4a94-438c-bbc1-4e4feeaeda86"
     region: northeurope
+    # Entra service principal object ID of sc-dev (not its application ID).
+    database_initializer_object_id: "aee9afbb-564c-4242-9a5c-6e0e70b0dd3a"
     aks_reader_user_object_ids:
       - "f7963f76-9b30-4f29-8787-032cf365f1f2"
     flux:

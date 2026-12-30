@@ -127,6 +127,30 @@ stages:
                             --query "values[?name=='AzureActiveDirectory' || name=='AzureKeyVault.NorthEurope'].{name:name,prefixes:properties.addressPrefixes}" \
                             -o json > "$AGENT_TEMPDIRECTORY/service-tags.json"
 
+                    - task: AzureCLI@2
+                      displayName: Initialize and verify the private LiteLLM database
+                      timeoutInMinutes: 15
+                      inputs:
+                        azureSubscription: ${{ variables.serviceConnection }}
+                        scriptType: bash
+                        scriptLocation: inlineScript
+                        visibleAzLogin: false
+                        inlineScript: |
+                          set -euo pipefail
+                          export KUBECONFIG="$(mktemp)"
+                          trap 'rm -f "$KUBECONFIG"' EXIT
+                          az aks get-credentials -g rg-ai-labs-dev -n aks-ai-labs-dev --file "$KUBECONFIG" --overwrite-existing
+                          if ! command -v kubelogin >/dev/null; then
+                            tools=$(mktemp -d)
+                            az aks install-cli --install-location "$tools/kubectl" --kubelogin-install-location "$tools/kubelogin"
+                            export PATH="$tools:$PATH"
+                          fi
+                          kubelogin convert-kubeconfig -l azurecli
+                          python3 pipelines/scripts/initialize-litellm.py
+                      env:
+                        POSTGRES_ADMIN_PASSWORD: $(POSTGRES_ADMIN_PASSWORD)
+                        LITELLM_DB_PASSWORD: $(LITELLM_DB_PASSWORD)
+
                     - publish: $(Agent.TempDirectory)/contracts
                       displayName: Publish deployment contracts
                       artifact: deployment-contracts

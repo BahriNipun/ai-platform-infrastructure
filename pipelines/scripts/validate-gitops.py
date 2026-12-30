@@ -107,11 +107,16 @@ def build(out):
                     require(doc["spec"].get("type", "ClusterIP") == "ClusterIP"
                             and not doc["spec"].get("externalIPs"), f"External Service {key}")
     require(seen == set(expected), f"Missing layers {set(expected) - seen}")
-    require({n for k, _, n in objects if k == "Namespace"} == tenants, "Namespace drift")
-    for ns in tenants:
+    require({n for k, _, n in objects if k == "Namespace"} == tenants | {"database-init"},
+            "Namespace drift")
+    require(("NetworkPolicy", "database-init", "private-postgres-only") in objects,
+            "Missing database initializer network policy")
+    for ns in tenants | {"database-init"}:
         labels = objects["Namespace", None, ns]["metadata"]["labels"]
         for mode in ("enforce", "audit", "warn"):
             require(labels["pod-security.kubernetes.io/" + mode] == "restricted", f"PSA drift in {ns}")
+        if ns == "database-init":
+            continue
         for kind, name in [("ResourceQuota", "tenant"), ("LimitRange", "defaults"),
                            ("ServiceAccount", "runtime"), ("Role", "platform-application-reconciler")]:
             require((kind, ns, name) in objects, f"Missing {kind} in {ns}")

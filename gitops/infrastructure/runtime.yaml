@@ -5,7 +5,7 @@ metadata:
   name: runtime
   namespace: agents
   annotations:
-    azure.workload.identity/client-id: "0b8233c0-75b2-4dbf-b5e2-86bb52f92f94"
+    azure.workload.identity/client-id: "68171766-8643-48ae-81ac-73453c953aa6"
 automountServiceAccountToken: false
 ---
 apiVersion: v1
@@ -14,7 +14,7 @@ metadata:
   name: runtime
   namespace: evaluation
   annotations:
-    azure.workload.identity/client-id: "241748bc-3f0c-459b-9e37-36c2fb1edfaf"
+    azure.workload.identity/client-id: "b5ea84b3-61b1-40e6-a43c-6a94db8a14a0"
 automountServiceAccountToken: false
 ---
 apiVersion: v1
@@ -23,7 +23,7 @@ metadata:
   name: runtime
   namespace: gateway
   annotations:
-    azure.workload.identity/client-id: "be05802d-13a9-46f4-8c66-604bd5b8447e"
+    azure.workload.identity/client-id: "304ccf35-b7b9-4e86-9f47-c2d3e5341fc1"
 automountServiceAccountToken: false
 ---
 apiVersion: v1
@@ -32,7 +32,7 @@ metadata:
   name: runtime
   namespace: inference
   annotations:
-    azure.workload.identity/client-id: "62aba2a2-6510-4a63-a7b3-ea7984f938c1"
+    azure.workload.identity/client-id: "1a303d75-2f8d-494f-8003-ac51067570d3"
 automountServiceAccountToken: false
 ---
 apiVersion: v1
@@ -41,7 +41,7 @@ metadata:
   name: runtime
   namespace: meal-api
   annotations:
-    azure.workload.identity/client-id: "82fb8370-204f-4312-aa09-d5486c8af84c"
+    azure.workload.identity/client-id: "e1fb1e04-dfc8-4ea0-bb57-8e043b492112"
 automountServiceAccountToken: false
 ---
 apiVersion: v1
@@ -50,5 +50,5 @@ metadata:
   name: runtime
   namespace: meal-web
   annotations:
-    azure.workload.identity/client-id: "5757f481-ae73-4507-8a1d-e5988c962c37"
+    azure.workload.identity/client-id: "e8e95738-9e72-489a-8b68-68f5b0727097"
 automountServiceAccountToken: false

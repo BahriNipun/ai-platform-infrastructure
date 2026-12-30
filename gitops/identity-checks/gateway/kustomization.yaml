@@ -2,7 +2,7 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: gateway
-nameSuffix: -31d1fce8887b
+nameSuffix: -3e569b17c486
 resources:
   - ../base
 patches:
@@ -18,7 +18,7 @@ patches:
               - name: check
                 env:
                   - name: EXPECTED_CLIENT_ID
-                    value: "be05802d-13a9-46f4-8c66-604bd5b8447e"
+                    value: "304ccf35-b7b9-4e86-9f47-c2d3e5341fc1"
                   - name: OWN_VAULT
                     value: "https://kv-gateway-3792e01f44.vault.azure.net/"
                   - name: OTHER_VAULT

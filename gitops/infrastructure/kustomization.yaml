@@ -3,3 +3,4 @@ kind: Kustomization
 resources:
   - reconcilers.yaml
   - runtime.yaml
+  - inference-port-forward.yaml

@@ -26,6 +26,21 @@ def require(condition, message):
         raise ValueError(message)
 
 
+PORT_FORWARD = "inference-port-forward"
+
+
+def valid_port_forward(doc):
+    group = "rbac.authorization.k8s.io"
+    if doc["kind"] == "Role":
+        return doc.get("rules") == [
+            {"apiGroups": [""], "resources": ["pods/portforward"], "verbs": ["create"]}
+        ]
+    return (doc["kind"] == "RoleBinding"
+            and doc.get("roleRef") == {"apiGroup": group, "kind": "Role", "name": PORT_FORWARD}
+            and doc.get("subjects") == [{"apiGroup": group, "kind": "User",
+                                         "name": "nipun@bahrinipungmail.onmicrosoft.com"}])
+
+
 def build(out):
     env = yaml.safe_load(Path("environments/dev/variables.yml").read_text())
     dev = yaml.safe_load(env["variables"]["infrastructure"])
@@ -82,7 +97,9 @@ def build(out):
                     (name == "policies" and kind == "Role" and meta["name"] == ROLE
                      and doc["rules"] == APPLICATION_RULES)
                     or (name == "infrastructure" and kind == "RoleBinding"
-                        and meta["name"] == "namespace-reconciler")), f"Unexpected RBAC {key}")
+                        and meta["name"] == "namespace-reconciler")
+                    or (name == "infrastructure" and ns == "inference"
+                        and meta["name"] == PORT_FORWARD and valid_port_forward(doc))), f"Unexpected RBAC {key}")
             if tenant:
                 require(ns == tenant and kind in {"Deployment", "Service", "ConfigMap"},
                         f"Unexpected application object {key}")

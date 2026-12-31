@@ -40,28 +40,42 @@ class DatabaseRoles(unittest.TestCase):
         """)
 
         def initialize(password):
-            stream = "\n".join([admin, gateway, password, INIT["SQL"].read_text()])
+            stream = "\n".join([admin, gateway, password, INIT["bootstrap_sql"]()])
             return execute("env", "PGHOST=127.0.0.1", "sh", "-c", INIT["CLIENT"],
                            stdin=stream, check=False).returncode
 
+        def query(role, password, database, sql):
+            return execute("sh", "-c", """
+                IFS= read -r PGPASSWORD
+                export PGPASSWORD
+                psql -X -Atqw -h 127.0.0.1 -U "$1" -d "$2" -v ON_ERROR_STOP=1 -c "$3"
+            """, "test", role, database, sql, stdin=password + "\n", check=False)
+
+        def as_meal(sql):
+            return query("meal_api", meal, "meal_coach", sql)
+
         self.assertEqual(initialize(meal), 0)
+        self.assertEqual(as_meal("""
+            INSERT INTO users (email) VALUES ('demo@example.invalid');
+            INSERT INTO meals (user_id,meal_text) SELECT id,'rice' FROM users;
+        """).returncode, 0)
         self.assertNotEqual(initialize(secrets.token_urlsafe(32)), 0)
         self.assertEqual(initialize(meal), 0)
-        for role, password, own, other in [
-            ("meal_api", meal, "meal_coach", "litellm"),
-            ("litellm", gateway, "litellm", "meal_coach"),
-        ]:
-            for database in [own, other]:
-                result = execute("sh", "-c", """
-                    IFS= read -r PGPASSWORD
-                    export PGPASSWORD
-                    psql -X -w -h 127.0.0.1 -U "$1" -d "$2" -v ON_ERROR_STOP=1 -c 'CREATE TABLE probe(id int)'
-                """, "test", role, database, stdin=password + "\n", check=False)
-                if database == own:
-                    self.assertEqual(result.returncode, 0)
-                else:
-                    self.assertNotEqual(result.returncode, 0)
-                    self.assertIn(b"permission denied for database", result.stderr)
+        self.assertEqual(as_meal("SELECT meal_text FROM meals").stdout.strip(), b"rice")
+        self.assertEqual(as_meal("SELECT count(*) FROM pg_tables WHERE schemaname='public'").stdout.strip(), b"7")
+        indexes = as_meal("SELECT indexname FROM pg_indexes WHERE schemaname='public' AND indexname LIKE 'idx_%'")
+        self.assertEqual(set(indexes.stdout.decode().split()), {
+            "idx_meals_user_id", "idx_meals_time", "idx_analysis_meal_id",
+            "idx_glucose_user_id", "idx_glucose_time", "idx_insights_user_id",
+            "idx_food_user", "idx_insights_meal"})
+        self.assertIn(b"permission denied for schema", as_meal("CREATE TABLE probe(id int)").stderr)
+        self.assertEqual(as_meal("DELETE FROM users").returncode, 0)
+        self.assertEqual(as_meal("SELECT count(*) FROM meals").stdout.strip(), b"0")
+        self.assertEqual(query("litellm", gateway, "litellm", "CREATE TABLE probe(id int)").returncode, 0)
+        for role, password, other in [("meal_api", meal, "litellm"), ("litellm", gateway, "meal_coach")]:
+            result = query(role, password, other, "SELECT 1")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(b"permission denied for database", result.stderr)
 
 
 if __name__ == "__main__":

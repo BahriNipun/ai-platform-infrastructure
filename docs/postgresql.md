@@ -15,9 +15,14 @@ the server once and does not model incremental traffic or backups.
 
 ## Meal API deployment contract
 
-The platform creates an empty database. The application release must run
-`python -m alembic upgrade head` once before serving traffic. Use the same Meal API
-image for migrations and runtime. In `meal-api`, use service account `runtime`,
+During `terraform-infra` apply the database initializer runs [meal-coach.sql](../pipelines/scripts/meal-coach.sql)
+as `platformadmin` in the `meal_coach` database. It creates seven tables and eight
+named indexes in one transaction with the application grants. Repeated setup creates
+missing objects and preserves existing rows. It does not alter existing column
+definitions or load data from Supabase. Keep the standalone local copy in
+`ai-meal-intelligence-coach/database/meal-coach.sql` identical.
+
+In `meal-api`, use service account `runtime`,
 pod labels `azure.workload.identity/use: "true"` and `app.kubernetes.io/instance: meal-api`,
 and mount the `secrets-store.csi.k8s.io` volume read-only with
 `secretProviderClass: meal-api-runtime`. Read `DATABASE_URL` from the matching
@@ -27,8 +32,9 @@ No Meal API rollout or Supabase data import is part of provisioning.
 
 The initializer revokes PUBLIC database privileges on both databases. Inventory
 other clients first and explicitly authorize any required additional logins.
-Each dev login has CONNECT on its own database and USAGE and CREATE on its public
-schema for migrations. No application receives the administrator password.
+Each login has CONNECT on its own database. LiteLLM retains schema CREATE.
+The Meal API gets schema USAGE and SELECT, INSERT, UPDATE and DELETE on its seven
+tables. Only the platform needs to create Meal Coach tables. No application receives the administrator password.
 Network policies constrain the destination subnet and port. PostgreSQL grants
 enforce database isolation within the shared server.
 
@@ -86,7 +92,7 @@ A newly provisioned server starts running immediately.
    namespace and a policy allowing DNS and private PostgreSQL egress. The client
    verifies the server certificate and hostname. Passwords travel over exec
    stdin and are absent from the pod manifest.
-6. Look for `PASS LiteLLM and Meal Coach logins, schema grants and database isolation`.
+6. Look for `PASS LiteLLM and Meal Coach logins, Meal Coach schema and database isolation`.
    [Initialization](../pipelines/scripts/initialize-databases.py) runs on every
    apply. It creates missing logins, reapplies grants and checks the application
    credentials. A mismatch fails verification without resetting the password.
@@ -126,7 +132,7 @@ another prompt in the platform Terraform pipeline.
   the saved plan only when exactly that database will be deleted. The server,
   Meal Coach database, network, Key Vault URLs and backend remain in place. Server charges continue.
   The next platform `apply` recreates an empty database. Reapply the SQL grants
-  and restore data or run migrations before restarting LiteLLM.
+  and restore any required data before restarting LiteLLM.
 - `destroy` tears down the dev platform including PostgreSQL, AKS and the
   registry. Include backend also removes Terraform storage and state history.
 

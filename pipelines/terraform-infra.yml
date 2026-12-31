@@ -132,7 +132,7 @@ stages:
                             -o json > "$AGENT_TEMPDIRECTORY/service-tags.json"
 
                     - task: AzureCLI@2
-                      displayName: Initialize private application databases and verify isolation
+                      displayName: Set up the Meal Coach schema and verify database isolation
                       timeoutInMinutes: 15
                       inputs:
                         azureSubscription: ${{ variables.serviceConnection }}

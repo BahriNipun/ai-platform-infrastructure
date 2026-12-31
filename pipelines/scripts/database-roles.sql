@@ -24,5 +24,11 @@ COMMIT;
 \connect meal_coach
 BEGIN;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
-GRANT USAGE, CREATE ON SCHEMA public TO meal_api;
+REVOKE CREATE ON SCHEMA public FROM meal_api;
+GRANT USAGE ON SCHEMA public TO meal_api;
+SET LOCAL search_path TO public;
+\i meal-coach.sql
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
+  users, meals, meal_analysis, glucose_readings, user_patterns, insights, food_patterns
+  TO meal_api;
 COMMIT;

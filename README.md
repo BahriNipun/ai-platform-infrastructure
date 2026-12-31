@@ -29,7 +29,8 @@ flowchart TD
 ## Shared PostgreSQL for LiteLLM and Meal Coach
 
 [Dev PostgreSQL setup and costs](docs/postgresql.md) covers the private Flexible Server,
-separate application logins and vaults, and shared lifecycle. Set the additional protected
+separate application logins and vaults, and shared lifecycle. Platform apply also initializes
+the [Meal Coach schema](pipelines/scripts/meal-coach.sql). Set the additional protected
 `MEAL_DB_PASSWORD` variable on `terraform-infra` before planning. The database-only
 teardown still targets only LiteLLM. Full teardown deletes both databases. Back up first.
 

@@ -7,7 +7,16 @@ import subprocess
 import time
 
 IMAGE = "postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93"
-SQL = Path(__file__).with_name("database-roles.sql")
+
+
+def bootstrap_sql():
+    # The disposable client receives a single psql stream, without a mounted checkout.
+    root = Path(__file__).parent
+    roles = (root / "database-roles.sql").read_text(encoding="utf-8")
+    schema = (root / "meal-coach.sql").read_text(encoding="utf-8")
+    return roles.replace(r"\i meal-coach.sql", schema)
+
+
 CLIENT = r"""
 set -eu
 IFS= read -r PGPASSWORD
@@ -18,7 +27,7 @@ psql -X -qw -v ON_ERROR_STOP=1 -U platformadmin -f -
 check_access() {
   result=$(psql -X -Atqw -v ON_ERROR_STOP=1 -U "$1" -d "$2" -c "
     SELECT current_user = '$1' AND has_schema_privilege('public','USAGE')
-           AND has_schema_privilege('public','CREATE')
+           AND has_schema_privilege('public','CREATE') = ('$1' = 'litellm')
            AND NOT has_database_privilege('$3','CONNECT')")
   test "$result" = t
 }
@@ -26,6 +35,9 @@ export PGPASSWORD="$LITELLM_DB_PASSWORD"
 check_access litellm litellm meal_coach
 export PGPASSWORD="$MEAL_DB_PASSWORD"
 check_access meal_api meal_coach litellm
+psql -X -qw -v ON_ERROR_STOP=1 -U meal_api -d meal_coach -c "
+  SELECT 1 FROM public.users, public.meals, public.meal_analysis, public.glucose_readings,
+                public.user_patterns, public.insights, public.food_patterns LIMIT 0" >/dev/null
 """
 
 
@@ -81,10 +93,10 @@ def main():
         kube("wait", "--for=condition=Ready", "--timeout=150s", name, check=True)
         # Credentials travel only over stdin. Suppress SQL diagnostics that may echo values.
         result = kube("exec", "-i", name, "--", "sh", "-c", CLIENT,
-                      input=admin + "\n" + app + "\n" + meal + "\n" + SQL.read_text(), capture_output=True)
+                      input=admin + "\n" + app + "\n" + meal + "\n" + bootstrap_sql(), capture_output=True)
         if result.returncode:
             raise SystemExit("Database initialization failed. Check private DNS, TLS, credentials and grants.")
-        print("PASS LiteLLM and Meal Coach logins, schema grants and database isolation")
+        print("PASS LiteLLM and Meal Coach logins, Meal Coach schema and database isolation")
     finally:
         kube("delete", name, "--ignore-not-found", "--wait=false", check=True)
 

@@ -189,11 +189,16 @@ CI uses [offline fixtures](pipelines/fixtures/identity-checks) to check identity
 
 Existing clusters retain the old `identity-checks` reconciler because bootstrap garbage collection is disabled. Its empty path lets Flux prune the old Jobs. Once its inventory is empty, a cluster operator can delete that reconciler from `platform-gitops`.
 
-The five network acceptance workloads still require the pinned Python image. Restore it after rebuilding the registry.
+On every `terraform-infra` apply, the pipeline checks the registry exported by
+Terraform for the digest pinned in the [network probe Deployment](gitops/applications/acceptance/workload.yaml).
+If absent, it imports that exact digest from `docker.io/library/python` into
+`platform/identity-probe` and verifies the registry digest before continuing.
+An existing digest is reused even when untagged. Plan and destroy actions skip this step.
 
-```sh
-az acr import --name acrnipunailabsdev --source docker.io/library/python@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e --image platform/identity-probe:py313-2dafa4c95926 --only-show-errors
-```
+The `sc-dev` connection needs repository and manifest read access and permission
+to import images into the platform registry. Lookup errors, import failures and
+digest mismatches fail the apply job. A subsequent apply repeats the check.
+Run `python pipelines/scripts/test-probe-image.py` for offline coverage.
 
 ## Validate locally
 

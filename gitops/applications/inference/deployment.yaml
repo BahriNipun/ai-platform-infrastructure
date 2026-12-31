@@ -29,7 +29,7 @@ spec:
             sizeLimit: 1Gi
       initContainers:
         - name: install-approved
-          image: acrnipunailabsdev.azurecr.io/inference/weights@sha256:13745fc41ef116a9afaab8eb9b74b9a05effc569b6e3dee8b00d7fa2dc84e69f
+          image: acrnipunailabsdev.azurecr.io/inference/weights@sha256:26bdd67cb124314d70ea90b709b9f36a25b33734a3c06904a735342074fa148d
           imagePullPolicy: IfNotPresent
           securityContext: &restricted
             allowPrivilegeEscalation: false
@@ -58,7 +58,7 @@ spec:
               ephemeral-storage: 2Gi
       containers:
         - name: server
-          image: acrnipunailabsdev.azurecr.io/inference/runtime@sha256:71175677e8b2bbc20a80f48a8977676b673469a8a78b96f1f869e5bcf9a1cd95
+          image: acrnipunailabsdev.azurecr.io/inference/runtime@sha256:b329e5a9484d58b8e77d441568439d9055683444b3962e2c618051911e4c13c1
           securityContext: *restricted
           env:
             - name: LLAMA_ARG_N_GPU_LAYERS

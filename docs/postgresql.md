@@ -27,7 +27,7 @@ pod labels `azure.workload.identity/use: "true"` and `app.kubernetes.io/instance
 and mount the `secrets-store.csi.k8s.io` volume read-only with
 `secretProviderClass: meal-api-runtime`. Read `DATABASE_URL` from the matching
 synced Secret. The URL uses SQLAlchemy's psycopg driver and verifies TLS against
-`/etc/ssl/certs/ca-certificates.crt`. The current acceptance probe does not mount it.
+`/etc/ssl/certs/ca-certificates.crt`. The [Meal API Deployment](../gitops/applications/meal-api/deployment.yaml) mounts it when scaled up.
 No Meal API rollout or Supabase data import is part of provisioning.
 
 The initializer revokes PUBLIC database privileges on both databases. Inventory

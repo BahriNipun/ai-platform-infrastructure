@@ -47,6 +47,43 @@ class IdentityTests(unittest.TestCase):
             "secretName": "meal-api-runtime", "type": "Opaque",
             "data": [{"key": "DATABASE_URL", "objectName": "meal-database-url"}]}])
 
+    def test_meal_api_workload(self):
+        docs = manifests("gitops/applications/meal-api")
+        self.assertCountEqual([(d["kind"], d["metadata"]["name"]) for d in docs],
+                              [("Deployment", "meal-api"), ("Service", "meal-api")])
+        spec = {d["kind"]: d["spec"] for d in docs}
+        deployment, service = spec["Deployment"], spec["Service"]
+        template = deployment["template"]
+        labels = template["metadata"]["labels"]
+        pod = template["spec"]
+        container, = pod["containers"]
+        self.assertEqual(container["name"], "meal-api")
+        image = container["image"]
+        if image == "acrnipunailabsdev.azurecr.io/meal/meal-api:pending-release":
+            self.assertEqual(deployment.get("replicas", 1), 0, "Pin the published Meal API digest before rollout")
+        else:
+            self.assertRegex(image, r"^acrnipunailabsdev\.azurecr\.io/meal/meal-api@sha256:[0-9a-f]{64}$")
+        self.assertEqual(labels["app.kubernetes.io/name"], "meal-api")
+        self.assertEqual(labels["app.kubernetes.io/instance"], "meal-api")
+        self.assertEqual(service["type"], "ClusterIP")
+        self.assertEqual(service["selector"], deployment["selector"]["matchLabels"])
+        self.assertTrue(service["selector"].items() <= labels.items())
+        port, = service["ports"]
+        self.assertEqual((port["port"], port["targetPort"]), (8080, "meal-http"))
+        self.assertEqual(container["ports"], [{"name": "meal-http", "containerPort": 8080}])
+        for probe, path in [("startupProbe", "/health/live"), ("livenessProbe", "/health/live"),
+                            ("readinessProbe", "/health/ready")]:
+            self.assertEqual(container[probe]["httpGet"], {"path": path, "port": "meal-http"})
+        self.assertEqual(labels["azure.workload.identity/use"], "true")
+        self.assertEqual(pod["serviceAccountName"], "runtime")
+        volume, = [v for v in pod["volumes"] if "csi" in v]
+        self.assertEqual(volume["csi"]["volumeAttributes"]["secretProviderClass"], "meal-api-runtime")
+        self.assertTrue(any(m["name"] == volume["name"] and m["readOnly"] for m in container["volumeMounts"]))
+        env = {v["name"]: v for v in container["env"]}
+        self.assertEqual(env["DATABASE_URL"]["valueFrom"]["secretKeyRef"],
+                         {"name": "meal-api-runtime", "key": "DATABASE_URL"})
+        self.assertEqual(env["AI_GATEWAY_BASE_URL"]["value"], "http://litellm.gateway.svc.cluster.local:4000/v1")
+
     def test_gateway_secrets(self):
         render = runpy.run_path("pipelines/scripts/render-identities.py")["gateway_provider"]
         provider = yaml.safe_load(render("test-id", "https://kv-gateway-0123456789.vault.azure.net/"))

@@ -1,6 +1,6 @@
 # Shared AI platform on AKS
 
-This repository defines the shared dev cluster and the workloads that Flux deploys to it. Terraform provisions Azure resources. Flux reads the reviewed manifests on `main` and reconciles six namespaces. The inference namespace runs Qwen on CPU. The other five namespaces run acceptance probes that test network isolation.
+This repository defines the shared dev cluster and the workloads that Flux deploys to it. Terraform provisions Azure resources. Flux reads the reviewed manifests on `main` and reconciles six namespaces. The inference namespace runs Qwen on CPU. The Meal API namespace has a staged FastAPI Deployment. The remaining four namespaces retain network acceptance probes.
 
 [Run the sandbox](#run-the-sandbox) | [Follow an inference release](#inference-releases) | [Check connectivity](#application-traffic) | [Verify vault access](#verify-isolation)
 
@@ -87,6 +87,34 @@ The [inference pipeline](https://github.com/BahriNipun/kubernetes-ai-inference/b
 4. After merge, `app-inference` reconciles the Deployment and [ClusterIP Service](gitops/applications/inference/service.yaml). The init container checks the GGUF checksum and copies the weights into a per-pod volume. The CPU server mounts it read-only. The single replica uses `Recreate`, so expect a brief interruption during updates.
 
 To roll back, first confirm the previous digests still exist in ACR. Revert the promotion through a reviewed PR. After a registry rebuild, restore the [shared probe image](#verify-isolation) and republish the inference images before expecting all workloads to start.
+
+## Meal API rollout
+
+The [Meal API overlay](gitops/applications/meal-api) replaces the acceptance Deployment
+and Service. Flux prunes those old resources on reconciliation. The new internal endpoint
+is `http://meal-api.meal-api.svc.cluster.local:8080/api`. It has no ready endpoints
+while the Deployment is at zero replicas.
+
+1. Complete [shared PostgreSQL setup](docs/postgresql.md). Confirm the schema check
+   passed and `kubectl -n meal-api get secretproviderclass meal-api-runtime` succeeds.
+2. Take `MEAL_API_IMAGE` from the Meal Coach pipeline's `dev-image-digests/images.env`
+   artifact. In [deployment.yaml](gitops/applications/meal-api/deployment.yaml), replace
+   the entire pending image with the verified ACR reference including `@sha256:…`.
+   Set `replicas: 1` in the same reviewed PR. CI rejects an active placeholder.
+3. After Flux reconciles, run the following against the dev context.
+
+```powershell
+kubectl --context aks-ai-labs-dev -n meal-api rollout status deployment/meal-api --timeout=5m
+kubectl --context aks-ai-labs-dev -n meal-api get endpointslice -l kubernetes.io/service-name=meal-api
+kubectl --context aks-ai-labs-dev -n meal-web logs deployment/platform-acceptance -c probe --tail=10
+kubectl --context aks-ai-labs-dev -n evaluation logs deployment/platform-acceptance -c probe --tail=10
+```
+
+Expect `meal-api allow PASS` from meal-web and `meal-api deny PASS` from evaluation.
+These checks require a ready API. Readiness checks PostgreSQL. Liveness does not
+depend on PostgreSQL or LiteLLM. The gateway URL is configured without a virtual key,
+so journals work offline and AI operations remain unavailable. Use synthetic data
+only. There is no public ingress or profile authentication.
 
 ## Application traffic
 

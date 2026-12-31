@@ -86,15 +86,19 @@ spec:
               threading.Thread(target=server.serve_forever, daemon=True).start()
               routes = {
                   "meal-web": {"meal-api": True, "inference": False},
-                  "meal-api": {"gateway": True},
                   "gateway": {"inference": True},
                   "agents": {"gateway": True},
                   "evaluation": {"gateway": True, "meal-api": False},
               }
 
+              endpoints = {
+                  "inference": ("llm", "/health"),
+                  "meal-api": ("meal-api", "/health/ready"),
+              }
+
               def check(dst, allowed):
                   # Only a connect timeout after DNS succeeds counts as isolation.
-                  service = "llm" if dst == "inference" else "platform-acceptance"
+                  service, path = endpoints.get(dst, ("platform-acceptance", "/ready"))
                   host = socket.gethostbyname(f"{service}.{dst}.svc.cluster.local")
                   conn = HTTPConnection(host, 8080, timeout=2)
                   try:
@@ -104,9 +108,9 @@ spec:
                           return not allowed
                       if not allowed:
                           return False
-                      conn.request("GET", "/health" if dst == "inference" else "/ready")
+                      conn.request("GET", path)
                       resp = conn.getresponse()
-                      if dst == "inference":
+                      if dst in endpoints:
                           return resp.status == 200
                       return resp.status == 200 and resp.read() == f"{dst} {version}".encode()
                   finally:

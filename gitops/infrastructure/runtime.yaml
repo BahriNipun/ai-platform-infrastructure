@@ -5,7 +5,7 @@ metadata:
   name: runtime
   namespace: agents
   annotations:
-    azure.workload.identity/client-id: "68171766-8643-48ae-81ac-73453c953aa6"
+    azure.workload.identity/client-id: "8f8add02-7aac-4dee-9c31-1db96ca38df0"
 automountServiceAccountToken: false
 ---
 apiVersion: v1
@@ -14,7 +14,7 @@ metadata:
   name: runtime
   namespace: evaluation
   annotations:
-    azure.workload.identity/client-id: "b5ea84b3-61b1-40e6-a43c-6a94db8a14a0"
+    azure.workload.identity/client-id: "e718601e-fd91-4752-b287-db1c4696da80"
 automountServiceAccountToken: false
 ---
 apiVersion: v1
@@ -23,7 +23,7 @@ metadata:
   name: runtime
   namespace: gateway
   annotations:
-    azure.workload.identity/client-id: "304ccf35-b7b9-4e86-9f47-c2d3e5341fc1"
+    azure.workload.identity/client-id: "93472bf8-7c30-48ed-b6f0-908dbd4dfbb5"
 automountServiceAccountToken: false
 ---
 apiVersion: v1
@@ -32,7 +32,7 @@ metadata:
   name: runtime
   namespace: inference
   annotations:
-    azure.workload.identity/client-id: "1a303d75-2f8d-494f-8003-ac51067570d3"
+    azure.workload.identity/client-id: "4e2dd6b0-c11c-4d11-a3e1-fc9d0f7fcfe5"
 automountServiceAccountToken: false
 ---
 apiVersion: v1
@@ -41,7 +41,7 @@ metadata:
   name: runtime
   namespace: meal-api
   annotations:
-    azure.workload.identity/client-id: "e1fb1e04-dfc8-4ea0-bb57-8e043b492112"
+    azure.workload.identity/client-id: "458d65ce-522d-4ad5-8cea-f8dbb2ed1926"
 automountServiceAccountToken: false
 ---
 apiVersion: v1
@@ -50,7 +50,7 @@ metadata:
   name: runtime
   namespace: meal-web
   annotations:
-    azure.workload.identity/client-id: "e8e95738-9e72-489a-8b68-68f5b0727097"
+    azure.workload.identity/client-id: "0b823a62-adf2-4999-850a-af611e376d21"
 automountServiceAccountToken: false
 ---
 apiVersion: secrets-store.csi.x-k8s.io/v1
@@ -62,7 +62,7 @@ spec:
   provider: azure
   parameters:
     usePodIdentity: "false"
-    clientID: "304ccf35-b7b9-4e86-9f47-c2d3e5341fc1"
+    clientID: "93472bf8-7c30-48ed-b6f0-908dbd4dfbb5"
     keyvaultName: "kv-gateway-3792e01f44"
     tenantId: "40bf7642-4a94-438c-bbc1-4e4feeaeda86"
     objects: |
@@ -89,7 +89,7 @@ spec:
   provider: azure
   parameters:
     usePodIdentity: "false"
-    clientID: "e1fb1e04-dfc8-4ea0-bb57-8e043b492112"
+    clientID: "458d65ce-522d-4ad5-8cea-f8dbb2ed1926"
     keyvaultName: "kv-meal-api-1fd93a9c7f"
     tenantId: "40bf7642-4a94-438c-bbc1-4e4feeaeda86"
     objects: |

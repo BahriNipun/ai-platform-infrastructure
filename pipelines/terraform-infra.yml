@@ -137,6 +137,17 @@ stages:
                             -o json > "$AGENT_TEMPDIRECTORY/service-tags.json"
 
                     - task: AzureCLI@2
+                      displayName: Ensure the pinned network probe image exists in ACR
+                      timeoutInMinutes: 10
+                      inputs:
+                        azureSubscription: ${{ variables.serviceConnection }}
+                        scriptType: bash
+                        scriptLocation: inlineScript
+                        visibleAzLogin: false
+                        inlineScript: |
+                          python3 pipelines/scripts/probe_image.py "$AGENT_TEMPDIRECTORY/identities.json"
+
+                    - task: AzureCLI@2
                       displayName: Set up the Meal Coach schema and verify database isolation
                       timeoutInMinutes: 15
                       inputs:

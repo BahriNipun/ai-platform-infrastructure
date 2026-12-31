@@ -2,7 +2,7 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: meal-web
-nameSuffix: "-73bb776e714c"
+nameSuffix: "-4cb8998e9556"
 resources:
   - ../base
 patches:
@@ -18,7 +18,7 @@ patches:
               - name: check
                 env:
                   - name: EXPECTED_CLIENT_ID
-                    value: "e8e95738-9e72-489a-8b68-68f5b0727097"
+                    value: "0b823a62-adf2-4999-850a-af611e376d21"
                   - name: OWN_VAULT
                     value: "https://kv-meal-web-59c0e144ef.vault.azure.net/"
                   - name: OTHER_VAULT

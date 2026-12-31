@@ -97,10 +97,11 @@ while the Deployment is at zero replicas.
 
 1. Complete [shared PostgreSQL setup](docs/postgresql.md). Confirm the schema check
    passed and `kubectl -n meal-api get secretproviderclass meal-api-runtime` succeeds.
-2. Take `MEAL_API_IMAGE` from the Meal Coach pipeline's `dev-image-digests/images.env`
-   artifact. In [deployment.yaml](gitops/applications/meal-api/deployment.yaml), replace
-   the entire pending image with the verified ACR reference including `@sha256:…`.
-   Set `replicas: 1` in the same reviewed PR. CI rejects an active placeholder.
+2. Merge the overlay into `main`. After publishing to dev ACR, Meal Coach CI opens
+   a `promote/meal-api-<build ID>` PR that pins the verified digest in
+   [deployment.yaml](gitops/applications/meal-api/deployment.yaml). Review and merge it.
+   Promotion preserves replicas. Once the database and secrets are ready, set
+   `replicas: 1` in a separate PR. CI rejects an active placeholder.
 3. After Flux reconciles, run the following against the dev context.
 
 ```powershell

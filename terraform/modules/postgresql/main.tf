@@ -74,6 +74,13 @@ resource "azurerm_postgresql_flexible_server_database" "litellm" {
   charset   = "UTF8"
 }
 
+resource "azurerm_postgresql_flexible_server_database" "meal_coach" {
+  name      = "meal_coach"
+  server_id = azurerm_postgresql_flexible_server.dev.id
+  collation = "en_US.utf8"
+  charset   = "UTF8"
+}
+
 # Keep the Key Vault URL independent of database-only teardown.
 output "server_host" {
   value = azurerm_postgresql_flexible_server.dev.fqdn
@@ -81,8 +88,9 @@ output "server_host" {
 
 output "connection" {
   value = {
-    host     = azurerm_postgresql_flexible_server.dev.fqdn
-    database = azurerm_postgresql_flexible_server_database.litellm.name
-    port     = 5432
+    host          = azurerm_postgresql_flexible_server.dev.fqdn
+    database      = azurerm_postgresql_flexible_server_database.litellm.name
+    meal_database = azurerm_postgresql_flexible_server_database.meal_coach.name
+    port          = 5432
   }
 }

@@ -34,6 +34,19 @@ class IdentityTests(unittest.TestCase):
             self.assertNotIn("--value", args)
             self.assertFalse(Path(args[args.index("--file") + 1]).exists())
 
+    def test_meal_database_secret(self):
+        docs = [d for d in manifests("gitops/infrastructure") if d["metadata"].get("namespace") == "meal-api"]
+        account, = [d for d in docs if d["kind"] == "ServiceAccount" and d["metadata"]["name"] == "runtime"]
+        provider, = [d for d in docs if d["kind"] == "SecretProviderClass"]
+        client = account["metadata"]["annotations"]["azure.workload.identity/client-id"]
+        vault = provider["spec"]["parameters"]["keyvaultName"]
+        self.assertTrue(vault.startswith("kv-meal-api-"))
+        render = runpy.run_path("pipelines/scripts/render-identities.py")["meal_provider"]
+        self.assertEqual(provider, yaml.safe_load(render(client, f"https://{vault}.vault.azure.net/")))
+        self.assertEqual(provider["spec"]["secretObjects"], [{
+            "secretName": "meal-api-runtime", "type": "Opaque",
+            "data": [{"key": "DATABASE_URL", "objectName": "meal-database-url"}]}])
+
     def test_gateway_secrets(self):
         render = runpy.run_path("pipelines/scripts/render-identities.py")["gateway_provider"]
         provider = yaml.safe_load(render("test-id", "https://kv-gateway-0123456789.vault.azure.net/"))

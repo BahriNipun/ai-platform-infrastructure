@@ -26,11 +26,12 @@ flowchart TD
 ```
 
 
-## PostgreSQL for LiteLLM
+## Shared PostgreSQL for LiteLLM and Meal Coach
 
 [Dev PostgreSQL setup and costs](docs/postgresql.md) covers the private Flexible Server,
-Key Vault connection URL and lifecycle. PostgreSQL is required for LiteLLM. Both database-only
-and full dev teardown delete LiteLLM data. Back up first.
+separate application logins and vaults, and shared lifecycle. Set the additional protected
+`MEAL_DB_PASSWORD` variable on `terraform-infra` before planning. The database-only
+teardown still targets only LiteLLM. Full teardown deletes both databases. Back up first.
 
 ## Run the sandbox
 
@@ -94,6 +95,12 @@ The arrows show routes allowed by the [network policies](gitops/policies). The g
 flowchart LR
     Web["meal-web"] -->|meal-http| API["meal-api"]
     API -->|gateway-http| Gateway["gateway"]
+    API -->|TCP 5432| Meals["meal_coach"]
+    Gateway -->|TCP 5432| Proxy["litellm"]
+    subgraph Private PostgreSQL Flexible Server
+        Meals
+        Proxy
+    end
     Agents["agents"] -->|gateway-http| Gateway
     Eval["evaluation"] -->|gateway-http| Gateway
     Gateway -->|TCP 8080| Service["inference / llm"]

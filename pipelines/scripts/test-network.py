@@ -41,7 +41,7 @@ class NetworkTests(unittest.TestCase):
         names = {"default-deny", "allow-dns", "identity-https",
                  "application-traffic", "allow-platform-metrics"}
         self.assertEqual(set(self.policies), {(ns, name) for ns in TENANTS for name in names}
-                         | {("gateway", "litellm-postgresql")})
+                         | {("gateway", "litellm-postgresql"), ("meal-api", "meal-postgresql")})
 
     def test_postgresql(self):
         from pathlib import Path
@@ -52,6 +52,12 @@ class NetworkTests(unittest.TestCase):
         self.assertFalse(subnet.overlaps(ipaddress.IPv4Network(env["network"]["subnet"])))
         self.assertEqual(self.policies["gateway", "litellm-postgresql"], {
             "podSelector": {"matchLabels": {"app.kubernetes.io/instance": "litellm"}},
+            "policyTypes": ["Egress"],
+            "egress": [{"to": [{"ipBlock": {"cidr": str(subnet)}}],
+                        "ports": [{"protocol": "TCP", "port": 5432}]}]})
+
+        self.assertEqual(self.policies["meal-api", "meal-postgresql"], {
+            "podSelector": {"matchLabels": {"app.kubernetes.io/instance": "meal-api"}},
             "policyTypes": ["Egress"],
             "egress": [{"to": [{"ipBlock": {"cidr": str(subnet)}}],
                         "ports": [{"protocol": "TCP", "port": 5432}]}]})

@@ -79,3 +79,26 @@ spec:
       data:
         - {objectName: litellm-database-url, key: DATABASE_URL}
         - {objectName: litellm-master-key, key: LITELLM_MASTER_KEY}
+---
+apiVersion: secrets-store.csi.x-k8s.io/v1
+kind: SecretProviderClass
+metadata:
+  name: meal-api-runtime
+  namespace: meal-api
+spec:
+  provider: azure
+  parameters:
+    usePodIdentity: "false"
+    clientID: "e1fb1e04-dfc8-4ea0-bb57-8e043b492112"
+    keyvaultName: "kv-meal-api-1fd93a9c7f"
+    tenantId: "40bf7642-4a94-438c-bbc1-4e4feeaeda86"
+    objects: |
+      array:
+        - |
+          objectName: meal-database-url
+          objectType: secret
+  secretObjects:
+    - secretName: meal-api-runtime
+      type: Opaque
+      data:
+        - {objectName: meal-database-url, key: DATABASE_URL}

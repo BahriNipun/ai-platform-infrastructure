@@ -7,26 +7,32 @@ import subprocess
 import time
 
 IMAGE = "postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93"
-SQL = Path(__file__).with_name("litellm-role.sql")
+SQL = Path(__file__).with_name("database-roles.sql")
 CLIENT = r"""
 set -eu
 IFS= read -r PGPASSWORD
 IFS= read -r LITELLM_DB_PASSWORD
-export PGPASSWORD LITELLM_DB_PASSWORD PGDATABASE=litellm PGCONNECT_TIMEOUT=10
+IFS= read -r MEAL_DB_PASSWORD
+export PGPASSWORD LITELLM_DB_PASSWORD MEAL_DB_PASSWORD PGDATABASE=litellm PGCONNECT_TIMEOUT=10
 psql -X -qw -v ON_ERROR_STOP=1 -U platformadmin -f -
+check_access() {
+  result=$(psql -X -Atqw -v ON_ERROR_STOP=1 -U "$1" -d "$2" -c "
+    SELECT current_user = '$1' AND has_schema_privilege('public','USAGE')
+           AND has_schema_privilege('public','CREATE')
+           AND NOT has_database_privilege('$3','CONNECT')")
+  test "$result" = t
+}
 export PGPASSWORD="$LITELLM_DB_PASSWORD"
-unset LITELLM_DB_PASSWORD
-result=$(psql -X -Atqw -v ON_ERROR_STOP=1 -U litellm -c "
-  SELECT current_user = 'litellm' AND has_schema_privilege('public','USAGE')
-         AND has_schema_privilege('public','CREATE')")
-test "$result" = t
+check_access litellm litellm meal_coach
+export PGPASSWORD="$MEAL_DB_PASSWORD"
+check_access meal_api meal_coach litellm
 """
 
 
 def pod():
     return {
         "apiVersion": "v1", "kind": "Pod",
-        "metadata": {"generateName": "litellm-init-", "namespace": "database-init"},
+        "metadata": {"generateName": "database-init-", "namespace": "database-init"},
         "spec": {
             "restartPolicy": "Never", "activeDeadlineSeconds": 300,
             "automountServiceAccountToken": False,
@@ -56,8 +62,9 @@ def kube(*args, **kwargs):
 def main():
     admin = os.environ.pop("POSTGRES_ADMIN_PASSWORD")
     app = os.environ.pop("LITELLM_DB_PASSWORD")
-    if len(admin) < 20 or "\n" in admin or "\r" in admin or admin == app or not re.fullmatch(
-            r"[A-Za-z0-9_-]{32,100}", app):
+    meal = os.environ.pop("MEAL_DB_PASSWORD")
+    if (len(admin) < 20 or "\n" in admin or "\r" in admin or len({admin, app, meal}) != 3
+            or not all(re.fullmatch(r"[A-Za-z0-9_-]{32,100}", pw) for pw in (app, meal))):
         raise SystemExit("Invalid PostgreSQL credentials format.")
     # Allow for initial Flux reconciliation and Azure role propagation.
     for attempt in range(41):
@@ -74,10 +81,10 @@ def main():
         kube("wait", "--for=condition=Ready", "--timeout=150s", name, check=True)
         # Credentials travel only over stdin. Suppress SQL diagnostics that may echo values.
         result = kube("exec", "-i", name, "--", "sh", "-c", CLIENT,
-                      input=admin + "\n" + app + "\n" + SQL.read_text(), capture_output=True)
+                      input=admin + "\n" + app + "\n" + meal + "\n" + SQL.read_text(), capture_output=True)
         if result.returncode:
             raise SystemExit("Database initialization failed. Check private DNS, TLS, credentials and grants.")
-        print("PASS LiteLLM database login and public schema USAGE and CREATE")
+        print("PASS LiteLLM and Meal Coach logins, schema grants and database isolation")
     finally:
         kube("delete", name, "--ignore-not-found", "--wait=false", check=True)
 

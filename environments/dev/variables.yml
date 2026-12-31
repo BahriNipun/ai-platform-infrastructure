@@ -53,6 +53,7 @@ variables:
       subnet: 10.40.1.0/27
       password_version: 1
       app_password_version: 1
+      meal_password_version: 1
     cost:
       threshold_eur: 30
       state_gb: 1

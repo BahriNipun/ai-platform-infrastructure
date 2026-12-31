@@ -19,7 +19,9 @@ run "private_database" {
       azurerm_postgresql_flexible_server.dev.storage_mb == 32768 &&
       azurerm_postgresql_flexible_server.dev.sku_name == "B_Standard_B1ms" &&
       !azurerm_postgresql_flexible_server.dev.auto_grow_enabled &&
-      azurerm_postgresql_flexible_server_database.litellm.name == "litellm"
+      azurerm_postgresql_flexible_server_database.litellm.name == "litellm" &&
+      azurerm_postgresql_flexible_server_database.meal_coach.name == "meal_coach" &&
+      azurerm_postgresql_flexible_server_database.meal_coach.charset == "UTF8"
     )
     error_message = "Invalid dev database defaults"
   }

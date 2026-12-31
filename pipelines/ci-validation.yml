@@ -32,3 +32,6 @@ stages:
 
           - bash: python3 pipelines/scripts/test-postgresql.py
             displayName: Verify PostgreSQL costs and power transitions
+
+          - bash: python3 pipelines/scripts/test-database-roles.py
+            displayName: Verify shared PostgreSQL logins and cross-database isolation

@@ -17,8 +17,8 @@ ENV = {"region": "northeurope", "platform": {"resource_group": "rg", "cluster": 
 
 class PostgresTests(unittest.TestCase):
     def test_bootstrap(self):
-        init = runpy.run_path(str(Path(__file__).with_name("initialize-litellm.py")))
-        admin, app = "admin" * 6, "app" * 12
+        init = runpy.run_path(str(Path(__file__).with_name("initialize-databases.py")))
+        admin, app, meal = "admin" * 6, "app" * 12, "meal" * 9
         for fail in (True, False):
             commands = []
 
@@ -27,16 +27,18 @@ class PostgresTests(unittest.TestCase):
                 self.assertEqual(args[1:3], ["-n", "database-init"])
                 self.assertNotIn(admin, str(args))
                 self.assertNotIn(app, str(args))
+                self.assertNotIn(meal, str(args))
                 if args[3] == "create":
                     self.assertNotIn(admin, kwargs["input"])
                     self.assertNotIn(app, kwargs["input"])
+                    self.assertNotIn(meal, kwargs["input"])
                 if args[3] == "exec":
-                    self.assertTrue(kwargs["input"].startswith(admin + "\n" + app + "\n"))
+                    self.assertTrue(kwargs["input"].startswith(admin + "\n" + app + "\n" + meal + "\n"))
                     self.assertTrue(kwargs["capture_output"])
                 return subprocess.CompletedProcess(args, int(fail and args[3] == "exec"),
-                                                   stdout="pod/litellm-init-test")
+                                                   stdout="pod/database-init-test")
 
-            with patch.dict(os.environ, POSTGRES_ADMIN_PASSWORD=admin, LITELLM_DB_PASSWORD=app), \
+            with patch.dict(os.environ, POSTGRES_ADMIN_PASSWORD=admin, LITELLM_DB_PASSWORD=app, MEAL_DB_PASSWORD=meal), \
                     patch("subprocess.run", side_effect=run):
                 if fail:
                     with self.assertRaises(SystemExit):

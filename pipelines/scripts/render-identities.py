@@ -23,14 +23,17 @@ def write(path, text):
     path.write_text(header + text, encoding="utf-8", newline="\n")
 
 
-def gateway_provider(client, uri):
+def runtime_provider(namespace, client, uri, name, secrets):
     vault = uri.split("/")[2].split(".")[0]
     tenant = UUID(dev["azure"]["tenant_id"])
+    objects = "".join(f"        - |\n          objectName: {obj}\n          objectType: secret\n"
+                      for obj in secrets.values())
+    data = "".join(f"        - {{objectName: {obj}, key: {key}}}\n" for key, obj in secrets.items())
     return f"""apiVersion: secrets-store.csi.x-k8s.io/v1
 kind: SecretProviderClass
 metadata:
-  name: litellm-runtime
-  namespace: gateway
+  name: {name}
+  namespace: {namespace}
 spec:
   provider: azure
   parameters:
@@ -40,19 +43,21 @@ spec:
     tenantId: "{tenant}"
     objects: |
       array:
-        - |
-          objectName: litellm-database-url
-          objectType: secret
-        - |
-          objectName: litellm-master-key
-          objectType: secret
-  secretObjects:
-    - secretName: litellm-runtime
+{objects}  secretObjects:
+    - secretName: {name}
       type: Opaque
       data:
-        - {{objectName: litellm-database-url, key: DATABASE_URL}}
-        - {{objectName: litellm-master-key, key: LITELLM_MASTER_KEY}}
-"""
+{data}"""
+
+
+def gateway_provider(client, uri):
+    return runtime_provider("gateway", client, uri, "litellm-runtime", {
+        "DATABASE_URL": "litellm-database-url", "LITELLM_MASTER_KEY": "litellm-master-key"})
+
+
+def meal_provider(client, uri):
+    return runtime_provider("meal-api", client, uri, "meal-api-runtime", {
+        "DATABASE_URL": "meal-database-url"})
 
 
 def render(contracts, tags):
@@ -139,6 +144,7 @@ patches:
         write(checks / ns / "kustomization.yaml", kustomization +
               f"namespace: {ns}\nnameSuffix: \"-{revision}\"\n" + patch)
     accounts.append(gateway_provider(clients["gateway"], vaults["gateway"]))
+    accounts.append(meal_provider(clients["meal-api"], vaults["meal-api"]))
     write(gitops / "infrastructure/runtime.yaml", "---\n".join(accounts))
 
 

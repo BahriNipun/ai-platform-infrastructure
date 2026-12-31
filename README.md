@@ -117,6 +117,27 @@ depend on PostgreSQL or LiteLLM. The gateway URL is configured without a virtual
 so journals work offline and AI operations remain unavailable. Use synthetic data
 only. There is no public ingress or profile authentication.
 
+### Test the dev Meal API from Postman
+
+Flux reconciles [the Meal API port-forward Role and binding](gitops/infrastructure/meal-api-port-forward.yaml)
+with the infrastructure layer. The named developer uses existing AKS Reader access
+to find the Service and pods. The additional permission allows forwarding to any
+pod port in `meal-api`. It grants no shell, Secret or workload write access.
+The infrastructure layer has pruning disabled. To revoke access through GitOps,
+update the validator and reconcile an empty binding subject list before removing the resources from Git.
+
+After reconciliation, check for `yes` and start a loopback-only tunnel.
+
+```powershell
+kubectl --context aks-ai-labs-dev -n meal-api auth can-i create pods --subresource=portforward
+kubectl --context aks-ai-labs-dev -n meal-api port-forward --address 127.0.0.1 service/meal-api 17072:8080
+```
+
+Keep the terminal open. Set the Postman collection variable `baseUrl` to
+`http://127.0.0.1:17072` and send `GET {{baseUrl}}/health/ready`.
+Only use synthetic data. Journal writes persist in shared dev PostgreSQL.
+Press Ctrl+C to close the tunnel.
+
 ## Application traffic
 
 The arrows show routes allowed by the [network policies](gitops/policies). The gateway currently probes `GET /health` on the internal Service at `http://llm.inference.svc.cluster.local:8080`. There is no public inference endpoint.

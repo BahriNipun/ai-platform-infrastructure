@@ -40,7 +40,7 @@ spec:
               secretProviderClass: litellm-runtime
       containers:
         - name: litellm
-          image: acrnipunailabsdev.azurecr.io/gateway/litellm@sha256:2a13b13f20cb0271c80c8ec450096ecb8c77a24e500d52b641160fc106d634fe
+          image: acrnipunailabsdev.azurecr.io/gateway/litellm@sha256:80893170d5ffcbb65157203090216df98ca739677dd71782ffe2a9cb22baf6e3
           args: ["--config", "/app/qwen.yaml", "--port", "4000"]
           securityContext:
             readOnlyRootFilesystem: true

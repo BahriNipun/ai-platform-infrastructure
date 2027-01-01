@@ -7,6 +7,10 @@ parameters:
     type: string
     default: plan
     values: [plan, apply, destroy-database, destroy]
+  - name: provisionGatewayIdentity
+    displayName: Provision the dev gateway Entra audience and TLS certificate on apply
+    type: boolean
+    default: false
   - name: includeBackend
     displayName: "Include backend (destroy only) — permanently delete Terraform state"
     type: boolean
@@ -181,6 +185,17 @@ stages:
                         visibleAzLogin: false
                         inlineScript: |
                           python3 pipelines/scripts/ensure-master-key.py "$AGENT_TEMPDIRECTORY/contracts/gateway.json"
+
+                    - ${{ if parameters.provisionGatewayIdentity }}:
+                        - task: AzureCLI@2
+                          displayName: Reconcile gateway audience and public TLS trust
+                          inputs:
+                            azureSubscription: ${{ variables.serviceConnection }}
+                            scriptType: bash
+                            scriptLocation: inlineScript
+                            visibleAzLogin: false
+                            inlineScript: |
+                              python3 pipelines/scripts/ensure-gateway-identity.py "$AGENT_TEMPDIRECTORY/contracts/gateway.json"
 
                     - publish: $(Agent.TempDirectory)/contracts
                       displayName: Publish deployment contracts

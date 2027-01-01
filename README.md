@@ -107,26 +107,44 @@ while the Deployment is at zero replicas.
 ```powershell
 kubectl --context aks-ai-labs-dev -n meal-api rollout status deployment/meal-api --timeout=5m
 kubectl --context aks-ai-labs-dev -n meal-api get endpointslice -l kubernetes.io/service-name=meal-api
-kubectl --context aks-ai-labs-dev -n meal-web logs deployment/platform-acceptance -c probe --tail=10
+kubectl --context aks-ai-labs-dev -n meal-web get deployment meal-web
 kubectl --context aks-ai-labs-dev -n evaluation logs deployment/platform-acceptance -c probe --tail=10
 ```
 
-Expect `meal-api allow PASS` from meal-web and `meal-api deny PASS` from evaluation.
+Flux reconciles the private Meal Web Service and Deployment from `gitops/applications/meal-web`.
+The first release replaces `:pending-release` with the verified `MEAL_WEB_IMAGE` digest from
+`dev-image-digests/images.env` and sets replicas to 1. Until then live acceptance
+reports the inactive workload. After activation verify the rollout and test
+`/health/ready` and `/api/users` through an authorized port-forward to service/meal-web on 8080.
+The frontend readiness probe checks static files only.
+
+Expect `meal-api deny PASS` from evaluation.
 These checks require a ready API. Readiness checks PostgreSQL. Liveness does not
-depend on PostgreSQL or LiteLLM. The gateway URL is configured without a virtual key,
-so journals work offline and AI operations remain unavailable. Use synthetic data
+depend on PostgreSQL or LiteLLM. Meal API uses workload identity for gateway calls.
+Qwen handles text analysis and suggestions. Photo forwarding is disabled. Use synthetic data
 only. There is no public ingress or profile authentication.
 
-### Test the dev Meal API from Postman
+### Port-forward Meal Web and Meal API in dev
 
-Flux reconciles [the Meal API port-forward Role and binding](gitops/infrastructure/meal-api-port-forward.yaml)
+Flux reconciles separate port-forward Roles and bindings for
+[Meal API](gitops/infrastructure/meal-api-port-forward.yaml) and
+[Meal Web](gitops/infrastructure/meal-web-port-forward.yaml)
 with the infrastructure layer. The named developer uses existing AKS Reader access
 to find the Service and pods. The additional permission allows forwarding to any
-pod port in `meal-api`. It grants no shell, Secret or workload write access.
+pod port in the corresponding namespace. It grants no shell, Secret or workload write access.
 The infrastructure layer has pruning disabled. To revoke access through GitOps,
 update the validator and reconcile an empty binding subject list before removing the resources from Git.
 
-After reconciliation, check for `yes` and start a loopback-only tunnel.
+After reconciliation, check for `yes` and start the desired loopback-only tunnel.
+
+For Meal Web, open http://127.0.0.1:17080 while the command runs. Press Ctrl+C to stop.
+
+```powershell
+kubectl --context aks-ai-labs-dev -n meal-web auth can-i create pods --subresource=portforward
+kubectl --context aks-ai-labs-dev -n meal-web port-forward --address 127.0.0.1 service/meal-web 17080:8080
+```
+
+For direct Meal API access from Postman, use the following commands.
 
 ```powershell
 kubectl --context aks-ai-labs-dev -n meal-api auth can-i create pods --subresource=portforward
@@ -166,10 +184,10 @@ kubectl -n inference rollout status deployment/llm --timeout=5m
 kubectl -n inference get endpointslice -l kubernetes.io/service-name=llm
 kubectl -n inference logs deployment/llm -c install-approved
 kubectl -n gateway logs deployment/platform-acceptance -c probe --tail=10
-kubectl -n meal-web logs deployment/platform-acceptance -c probe --tail=10
+kubectl -n meal-web get deployment meal-web
 ```
 
-Look for `/tmp/model.gguf: OK`, `inference allow PASS` from gateway and `inference deny PASS` from meal-web. These checks cover model integrity, health and network isolation. Use the [inference smoke test](https://github.com/BahriNipun/kubernetes-ai-inference/blob/main/smoke.ps1) with an explicit AKS context and kubeconfig to test chat generation. It requires port-forward permission in `inference`.
+Look for `/tmp/model.gguf: OK`, `inference allow PASS` from gateway. These checks cover model integrity, health and network isolation. Use the [inference smoke test](https://github.com/BahriNipun/kubernetes-ai-inference/blob/main/smoke.ps1) with an explicit AKS context and kubeconfig to test chat generation. It requires port-forward permission in `inference`.
 
 ## Tenant defaults
 
@@ -232,3 +250,34 @@ pwsh -NoProfile -File ./pipelines/validate.ps1
 ```
 
 Python needs the Europe/Amsterdam time zone database. On Windows, install the tzdata package if missing with `python -m pip install tzdata`. The first initialization downloads locked AzureRM 4.64.0 packages. No Azure login, backend, kubeconfig or subscription values are needed.
+
+## Dev gateway identity rollout
+
+The default deployments retain the existing transport until both images, the
+customer registry and TLS trust are ready. Keep the application internal.
+Use this sequence in a dev maintenance window.
+
+1. Merge the platform preparation. Build and promote the gateway and Meal API
+   releases containing workload auth support. Run customer onboarding and confirm
+   the Meal API client ID matches the runtime ServiceAccount annotation.
+2. Run the existing dev infrastructure apply with provisionGatewayIdentity enabled.
+   The sc-dev identity needs permission to manage its own Entra application and
+   service principal and to manage certificates in the gateway vault. The Azure
+   CLI step creates these resources outside Terraform state. Review the identity
+   PR containing only public trust data and audience IDs and wait for Flux.
+3. In a coordinated platform PR append ../gateway-auth under components in
+   gitops/applications/gateway/kustomization.yaml and ../meal-api-auth under
+   components in gitops/applications/meal-api/kustomization.yaml. Confirm both
+   images support this change. The Service keeps port 4000 and switches to HTTPS.
+   This changes the shared listener for all consumers. Migrate remaining callers
+   before cutover. Flux may reconcile these namespaces at different times.
+4. Verify chat through Meal API using workload identity,
+   customer limits and a blocked customer. On failure revert the component
+   additions together. A 401 points to token verification, 403 to customer/model
+   policy and 503 to identity, registry or credential availability.
+
+The dev certificate pins the exact internal DNS name. Schedule replacement
+before the 12-month expiry. Update public trust and restart both workloads
+during certificate changes. CSI refresh alone does not reload Uvicorn TLS or
+the Meal API SSL context. Account for the Entra application and service
+principal separately during platform teardown.

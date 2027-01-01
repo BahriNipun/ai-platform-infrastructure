@@ -4,6 +4,9 @@ repo=BahriNipun/ai-platform-infrastructure
 branch="gitops/identities-$BUILD_BUILDID"
 git add -- gitops/infrastructure/runtime.yaml gitops/policies/base/identity-egress.yaml \
   pipelines/fixtures/identity-checks/kustomization.yaml pipelines/fixtures/identity-checks/*/kustomization.yaml
+if [[ -f gitops/infrastructure/gateway-identity.yaml ]]; then
+  git add -- gitops/infrastructure/gateway-identity.yaml gitops/infrastructure/kustomization.yaml
+fi
 if git diff --cached --quiet; then
   echo "Identity manifests are current."
   exit 0

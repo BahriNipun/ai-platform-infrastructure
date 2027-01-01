@@ -1,0 +1,20 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: meal-api
+spec:
+  template:
+    spec:
+      volumes:
+        - name: gateway-trust
+          configMap: {name: gateway-identity}
+      containers:
+        - name: meal-api
+          env:
+            - {name: AI_GATEWAY_BASE_URL, value: "https://litellm.gateway.svc.cluster.local:4000/v1"}
+            - {name: AI_GATEWAY_CA_FILE, value: /etc/gateway/ca.crt}
+            - name: AI_GATEWAY_AUDIENCE
+              valueFrom:
+                configMapKeyRef: {name: gateway-identity, key: audience}
+          volumeMounts:
+            - {name: gateway-trust, mountPath: /etc/gateway, readOnly: true}

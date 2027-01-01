@@ -26,7 +26,7 @@ def require(condition, message):
         raise ValueError(message)
 
 
-PORT_FORWARD_NAMESPACES = {"inference", "gateway", "meal-api"}
+PORT_FORWARD_NAMESPACES = {"inference", "gateway", "meal-api", "meal-web"}
 
 
 def valid_port_forward(doc):
@@ -42,6 +42,21 @@ def valid_port_forward(doc):
             and doc.get("roleRef") == {"apiGroup": group, "kind": "Role", "name": f"{ns}-port-forward"}
             and doc.get("subjects") == [{"apiGroup": group, "kind": "User",
                                          "name": "nipun@bahrinipungmail.onmicrosoft.com"}])
+
+
+def valid_gateway_onboarding(doc, principal):
+    meta = doc["metadata"]
+    if meta.get("namespace") != "gateway" or meta["name"] != "gateway-onboarding":
+        return False
+    group = "rbac.authorization.k8s.io"
+    if doc["kind"] == "Role":
+        return doc.get("rules") == [
+            {"apiGroups": [""], "resources": ["pods"], "verbs": ["get", "list"]},
+            {"apiGroups": [""], "resources": ["pods/portforward"], "verbs": ["create"]},
+        ]
+    return (doc["kind"] == "RoleBinding"
+            and doc.get("roleRef") == {"apiGroup": group, "kind": "Role", "name": meta["name"]}
+            and doc.get("subjects") == [{"apiGroup": group, "kind": "User", "name": principal}])
 
 
 def build(out):
@@ -101,13 +116,16 @@ def build(out):
                      and doc["rules"] == APPLICATION_RULES)
                     or (name == "infrastructure" and kind == "RoleBinding"
                         and meta["name"] == "namespace-reconciler")
-                    or (name == "infrastructure" and valid_port_forward(doc))), f"Unexpected RBAC {key}")
+                    or (name == "infrastructure" and (valid_port_forward(doc)
+                        or valid_gateway_onboarding(doc, dev["database_initializer_object_id"])))), f"Unexpected RBAC {key}")
             if tenant:
                 require(ns == tenant and kind in {"Deployment", "Service", "ConfigMap"},
                         f"Unexpected application object {key}")
                 if kind == "Service":
                     require(doc["spec"].get("type", "ClusterIP") == "ClusterIP"
                             and not doc["spec"].get("externalIPs"), f"External Service {key}")
+    for kind in ("Role", "RoleBinding"):
+        require((kind, "gateway", "gateway-onboarding") in objects, "Missing gateway onboarding RBAC")
     for ns in PORT_FORWARD_NAMESPACES:
         for kind in ("Role", "RoleBinding"):
             require((kind, ns, f"{ns}-port-forward") in objects, f"Missing port-forward {kind} in {ns}")

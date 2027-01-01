@@ -1,0 +1,55 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: meal-web
+spec:
+  replicas: 0
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: meal-web
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/instance: meal-web
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}
+      containers:
+        - name: meal-web
+          image: acrnipunailabsdev.azurecr.io/meal/meal-web:pending-release
+          imagePullPolicy: Always
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          resources:
+            requests: {cpu: 25m, memory: 64Mi, ephemeral-storage: 128Mi}
+            limits: {cpu: 250m, memory: 192Mi, ephemeral-storage: 512Mi}
+          ports:
+            - name: web-http
+              containerPort: 8080
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+          env:
+            - name: MEAL_API_UPSTREAM
+              value: meal-api.meal-api.svc.cluster.local:8080
+          startupProbe:
+            httpGet: {path: /health/live, port: web-http}
+            periodSeconds: 5
+            failureThreshold: 24
+          livenessProbe:
+            httpGet: {path: /health/live, port: web-http}
+            periodSeconds: 15
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet: {path: /health/ready, port: web-http}
+            periodSeconds: 10
+            timeoutSeconds: 5

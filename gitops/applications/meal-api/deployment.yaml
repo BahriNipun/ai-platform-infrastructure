@@ -55,6 +55,9 @@ spec:
                   key: DATABASE_URL
             - name: AI_GATEWAY_BASE_URL
               value: http://litellm.gateway.svc.cluster.local:4000/v1
+            - {name: AI_MEAL_ANALYSIS_MODEL, value: qwen}
+            - {name: AI_MEAL_SUGGESTION_MODEL, value: qwen}
+            - {name: AI_PHOTO_MODEL, value: ""}
           startupProbe:
             httpGet: {path: /health/live, port: meal-http}
             periodSeconds: 5

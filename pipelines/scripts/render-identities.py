@@ -55,6 +55,14 @@ def gateway_provider(client, uri):
         "DATABASE_URL": "litellm-database-url", "LITELLM_MASTER_KEY": "litellm-master-key"})
 
 
+def proxy_provider(client, uri):
+    # File-only CSI mount. Do not copy virtual keys into Kubernetes Secrets.
+    manifest = runtime_provider("gateway", client, uri, "gateway-auth", {
+        "registry": "litellm-workload-identities", "meal": "litellm-meal-api-key",
+        "certificate": "gateway-tls-pem"})
+    return manifest.split("  secretObjects:", 1)[0]
+
+
 def meal_provider(client, uri):
     return runtime_provider("meal-api", client, uri, "meal-api-runtime", {
         "DATABASE_URL": "meal-database-url"})
@@ -144,6 +152,7 @@ patches:
         write(checks / ns / "kustomization.yaml", kustomization +
               f"namespace: {ns}\nnameSuffix: \"-{revision}\"\n" + patch)
     accounts.append(gateway_provider(clients["gateway"], vaults["gateway"]))
+    accounts.append(proxy_provider(clients["gateway"], vaults["gateway"]))
     accounts.append(meal_provider(clients["meal-api"], vaults["meal-api"]))
     write(gitops / "infrastructure/runtime.yaml", "---\n".join(accounts))
 

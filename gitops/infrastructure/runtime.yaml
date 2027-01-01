@@ -83,6 +83,30 @@ spec:
 apiVersion: secrets-store.csi.x-k8s.io/v1
 kind: SecretProviderClass
 metadata:
+  name: gateway-auth
+  namespace: gateway
+spec:
+  provider: azure
+  parameters:
+    usePodIdentity: "false"
+    clientID: "93472bf8-7c30-48ed-b6f0-908dbd4dfbb5"
+    keyvaultName: "kv-gateway-3792e01f44"
+    tenantId: "40bf7642-4a94-438c-bbc1-4e4feeaeda86"
+    objects: |
+      array:
+        - |
+          objectName: litellm-workload-identities
+          objectType: secret
+        - |
+          objectName: litellm-meal-api-key
+          objectType: secret
+        - |
+          objectName: gateway-tls-pem
+          objectType: secret
+---
+apiVersion: secrets-store.csi.x-k8s.io/v1
+kind: SecretProviderClass
+metadata:
   name: meal-api-runtime
   namespace: meal-api
 spec:

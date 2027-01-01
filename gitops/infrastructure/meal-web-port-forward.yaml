@@ -1,0 +1,23 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: meal-web-port-forward
+  namespace: meal-web
+rules:
+  - apiGroups: [""]
+    resources: ["pods/portforward"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: meal-web-port-forward
+  namespace: meal-web
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: meal-web-port-forward
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: User
+    name: nipun@bahrinipungmail.onmicrosoft.com

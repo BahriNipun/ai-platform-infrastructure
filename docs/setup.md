@@ -27,6 +27,16 @@ Use one Azure Resource Manager service connection named `sc-dev` for dev. Each A
 3. All GitHub repositories in nipun-ai-labs can use the same protected platform deployment workflow. If repositories are in separate Azure DevOps projects in the same organization, an organization administrator can use the connection's Security → Project permissions to share it. Confirm the local endpoint name and restrict pipeline permissions in each project. Keep mutating jobs together in nipun-ai-labs so they share the exclusive lock on `dev`. See [Microsoft's service connection permissions guide](https://learn.microsoft.com/en-us/azure/devops/pipelines/policies/service-connection-permissions?view=azure-devops).
 4. Treat every job using sc-dev as privileged. Azure grants are cumulative for the shared principal. Approval gates and folders cannot restrict its token to a particular operation or namespace. Protect edits to YAML, templates and scripts. Keep application-controlled code and untrusted artifacts out of credentialed jobs. Future application releases should request a protected platform workflow with fixed repository-to-namespace mappings, approved digests and namespace-scoped deployment authorization. Direct use of sc-dev by application code would break tenant isolation. Prove the separate Kubernetes authorization boundary in Milestone 3 before onboarding.
 
+### Manual Graph consent for gateway provisioning
+
+Before enabling `provisionGatewayIdentity`, open the Entra app registration for
+`sc-dev` using the client ID shown in the Azure DevOps service connection.
+Under **API permissions**, select **Add a permission → Microsoft Graph →
+Application permissions → Application.ReadWrite.OwnedBy**. Have an authorized
+tenant administrator grant consent and verify the status shows **Granted**.
+This permission is shared by all pipelines using `sc-dev`. Terraform and CI
+do not grant or revoke it. Start a fresh pipeline run after consent.
+
 ### Expected Azure IDs
 
 Set `variables.serviceConnection` to the Azure DevOps service connection name. Keep the nested settings indented under `variables.infrastructure: |`. In that block, set `azure.subscription_id` and `azure.tenant_id` once in [dev variables](../environments/dev/variables.yml). Bootstrap and lifecycle verify the Azure account. The infrastructure provider uses the configured subscription and tenant. No Azure DevOps variables or Library group are needed for these IDs. Keep credentials, tokens and client secrets out of Git. Protect changes to this file through main branch review.

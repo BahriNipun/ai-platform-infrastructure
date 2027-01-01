@@ -125,16 +125,27 @@ Supply a customer virtual key per AI request with `X-AI-Gateway-Key`.
 Qwen handles text analysis and suggestions. Photo forwarding is disabled. Use synthetic data
 only. There is no public ingress or profile authentication.
 
-### Test the dev Meal API from Postman
+### Port-forward Meal Web and Meal API in dev
 
-Flux reconciles [the Meal API port-forward Role and binding](gitops/infrastructure/meal-api-port-forward.yaml)
+Flux reconciles separate port-forward Roles and bindings for
+[Meal API](gitops/infrastructure/meal-api-port-forward.yaml) and
+[Meal Web](gitops/infrastructure/meal-web-port-forward.yaml)
 with the infrastructure layer. The named developer uses existing AKS Reader access
 to find the Service and pods. The additional permission allows forwarding to any
-pod port in `meal-api`. It grants no shell, Secret or workload write access.
+pod port in the corresponding namespace. It grants no shell, Secret or workload write access.
 The infrastructure layer has pruning disabled. To revoke access through GitOps,
 update the validator and reconcile an empty binding subject list before removing the resources from Git.
 
-After reconciliation, check for `yes` and start a loopback-only tunnel.
+After reconciliation, check for `yes` and start the desired loopback-only tunnel.
+
+For Meal Web, open http://127.0.0.1:17080 while the command runs. Press Ctrl+C to stop.
+
+```powershell
+kubectl --context aks-ai-labs-dev -n meal-web auth can-i create pods --subresource=portforward
+kubectl --context aks-ai-labs-dev -n meal-web port-forward --address 127.0.0.1 service/meal-web 17080:8080
+```
+
+For direct Meal API access from Postman, use the following commands.
 
 ```powershell
 kubectl --context aks-ai-labs-dev -n meal-api auth can-i create pods --subresource=portforward

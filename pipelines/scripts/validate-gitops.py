@@ -26,7 +26,7 @@ def require(condition, message):
         raise ValueError(message)
 
 
-PORT_FORWARD_NAMESPACES = {"inference", "gateway", "meal-api"}
+PORT_FORWARD_NAMESPACES = {"inference", "gateway", "meal-api", "meal-web"}
 
 
 def valid_port_forward(doc):

@@ -8,3 +8,4 @@ resources:
   - gateway-port-forward.yaml
   - gateway-onboarding.yaml
   - meal-api-port-forward.yaml
+  - meal-web-port-forward.yaml

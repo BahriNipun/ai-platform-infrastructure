@@ -37,7 +37,7 @@ spec:
               secretProviderClass: meal-api-runtime
       containers:
         - name: meal-api
-          image: acrnipunailabsdev.azurecr.io/meal/meal-api@sha256:211dc680bf645e3deca7ffc642fddb65e21508f3771045efb7b6f49f55fb6245
+          image: acrnipunailabsdev.azurecr.io/meal/meal-api@sha256:1e3cc6137dbba5091bf86b40f2778650768cae6dd57a3ca71c626bc9373e2b62
           imagePullPolicy: Always
           securityContext:
             readOnlyRootFilesystem: true

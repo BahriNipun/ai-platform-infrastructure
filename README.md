@@ -113,8 +113,9 @@ kubectl --context aks-ai-labs-dev -n evaluation logs deployment/platform-accepta
 
 Expect `meal-api allow PASS` from meal-web and `meal-api deny PASS` from evaluation.
 These checks require a ready API. Readiness checks PostgreSQL. Liveness does not
-depend on PostgreSQL or LiteLLM. The gateway URL is configured without a virtual key,
-so journals work offline and AI operations remain unavailable. Use synthetic data
+depend on PostgreSQL or LiteLLM. The dev Meal API has no server-side gateway credential.
+Supply a customer virtual key per AI request with `X-AI-Gateway-Key`.
+Qwen handles text analysis and suggestions. Photo forwarding is disabled. Use synthetic data
 only. There is no public ingress or profile authentication.
 
 ### Test the dev Meal API from Postman

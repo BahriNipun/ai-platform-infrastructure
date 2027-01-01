@@ -95,6 +95,10 @@ class IdentityTests(unittest.TestCase):
         self.assertEqual(env["DATABASE_URL"]["valueFrom"]["secretKeyRef"],
                          {"name": "meal-api-runtime", "key": "DATABASE_URL"})
         self.assertEqual(env["AI_GATEWAY_BASE_URL"]["value"], "http://litellm.gateway.svc.cluster.local:4000/v1")
+        self.assertNotIn("AI_GATEWAY_API_KEY", env)
+        for name in ("AI_MEAL_ANALYSIS_MODEL", "AI_MEAL_SUGGESTION_MODEL"):
+            self.assertEqual(env[name]["value"], "qwen")
+        self.assertEqual(env["AI_PHOTO_MODEL"]["value"], "")
 
     def test_gateway_secrets(self):
         render = runpy.run_path("pipelines/scripts/render-identities.py")["gateway_provider"]

@@ -9,3 +9,4 @@ labels:
       app.kubernetes.io/name: meal-api
 components:
   - ../identity
+  - ../meal-api-auth

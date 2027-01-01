@@ -29,7 +29,7 @@ spec:
           emptyDir: {sizeLimit: 64Mi}
       containers:
         - name: meal-web
-          image: acrnipunailabsdev.azurecr.io/meal/meal-web:pending-release
+          image: acrnipunailabsdev.azurecr.io/meal/meal-web@sha256:24ecdf43ae72f8b85f12f047a3b19c000737e821dfd231e9b66546396368af13
           imagePullPolicy: Always
           securityContext:
             readOnlyRootFilesystem: true

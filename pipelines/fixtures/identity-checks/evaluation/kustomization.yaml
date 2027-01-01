@@ -2,7 +2,7 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: evaluation
-nameSuffix: "-4751225f013e"
+nameSuffix: "-c557cfadcff8"
 resources:
   - ../base
 patches:
@@ -18,7 +18,7 @@ patches:
               - name: check
                 env:
                   - name: EXPECTED_CLIENT_ID
-                    value: "e718601e-fd91-4752-b287-db1c4696da80"
+                    value: "506ba6b4-8ea4-4fe0-93cb-027a9f908d09"
                   - name: OWN_VAULT
                     value: "https://kv-evaluation-bfea9354d7.vault.azure.net/"
                   - name: OTHER_VAULT

@@ -2,7 +2,7 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: inference
-nameSuffix: "-c1463aaba4f7"
+nameSuffix: "-e1f29cd29d42"
 resources:
   - ../base
 patches:
@@ -18,7 +18,7 @@ patches:
               - name: check
                 env:
                   - name: EXPECTED_CLIENT_ID
-                    value: "4e2dd6b0-c11c-4d11-a3e1-fc9d0f7fcfe5"
+                    value: "ddd150d8-3cd8-4d4f-b927-37a729158411"
                   - name: OWN_VAULT
                     value: "https://kv-inference-63c9fe2539.vault.azure.net/"
                   - name: OTHER_VAULT

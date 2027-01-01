@@ -1,0 +1,58 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gateway-identity
+  namespace: gateway
+data:
+  audience: 83a08a6b-2257-438d-a3d8-cd2eac75a4bb
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gateway-identity
+  namespace: meal-api
+data:
+  audience: 83a08a6b-2257-438d-a3d8-cd2eac75a4bb
+  ca.crt: '-----BEGIN CERTIFICATE-----
+
+    MIIDhDCCAmygAwIBAgIQF+U/JYb0TriF22vVmKeOzTANBgkqhkiG9w0BAQsFADAs
+
+    MSowKAYDVQQDEyFsaXRlbGxtLmdhdGV3YXkuc3ZjLmNsdXN0ZXIubG9jYWwwHhcN
+
+    MjcwMTAxMTkxMjI3WhcNMjgwMTAxMTkyMjI3WjAsMSowKAYDVQQDEyFsaXRlbGxt
+
+    LmdhdGV3YXkuc3ZjLmNsdXN0ZXIubG9jYWwwggEiMA0GCSqGSIb3DQEBAQUAA4IB
+
+    DwAwggEKAoIBAQDc8H66Lgii419DWzpMhscaOXl2UXU3e5i7SyWjIvrchln5YgKq
+
+    e1mA3OBHSe8u9vU6OM9BNVjt1EVg4lUPk1AoXaSgSl584Xeff5WzTFOPy0d7R/mv
+
+    KDza+7Mn1ijjj8j0pXv/0GmlXUDIVXY1ARYimQIPjTkgwBSx30vgnRmHtkN9zASq
+
+    vEfIDT4snpjjjFij7Hgns1UtwG2uwIY5cav0SFUYN6cMwCNIcVLzgZpjsRZG8eR3
+
+    xO9JJgji4kUZQvbufC27Zn6osR4kKYEzvKNG7GFzzzQi5QPr+nKRtFYqKEnJq5mF
+
+    XKTPf3ZtQsAHoeMyb8PdzkAyfeXoJCn4NGvtAgMBAAGjgaEwgZ4wDgYDVR0PAQH/
+
+    BAQDAgWgMAkGA1UdEwQCMAAwEwYDVR0lBAwwCgYIKwYBBQUHAwEwLAYDVR0RBCUw
+
+    I4IhbGl0ZWxsbS5nYXRld2F5LnN2Yy5jbHVzdGVyLmxvY2FsMB8GA1UdIwQYMBaA
+
+    FLBfGCZ7FBwvpuijOPJANueLwsBdMB0GA1UdDgQWBBSwXxgmexQcL6boozjyQDbn
+
+    i8LAXTANBgkqhkiG9w0BAQsFAAOCAQEA2qgzSqVg3Gt8rSGoajX3jqDnrzR4TZdV
+
+    Oyjy8NQFBCYgIp5Xas8IJFknRoTrPb3LXpKi1GRHTDV3hHWUzMkVTt99gmyq6FJo
+
+    spgFMAaTBuZAssqp+twJUdE+fw6iRIapF0B4YDEdjenlgGU4DP7DUOh0NgtQvqEj
+
+    mMFg+Gt9yjJ35OTj6lW4YWsA83HPm/+G85gJMb2n7F12nWcMRrJ+GJnzEJb1V6m4
+
+    cdzQOvEr7E+eZ6T84zzCk3YVdq2PQwUb4qp07Wa3vzlUdUh8o/LX8fldfoN+fOIK
+
+    eGwfLrM1nn3yYK4qwGWOlnv52iBZ3KatdsCV3AhECTStj9/PpvrXWg==
+
+    -----END CERTIFICATE-----
+
+    '

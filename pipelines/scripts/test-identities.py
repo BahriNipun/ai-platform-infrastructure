@@ -94,8 +94,12 @@ class IdentityTests(unittest.TestCase):
         env = {v["name"]: v for v in container["env"]}
         self.assertEqual(env["DATABASE_URL"]["valueFrom"]["secretKeyRef"],
                          {"name": "meal-api-runtime", "key": "DATABASE_URL"})
-        self.assertEqual(env["AI_GATEWAY_BASE_URL"]["value"], "http://litellm.gateway.svc.cluster.local:4000/v1")
-        self.assertNotIn("AI_GATEWAY_API_KEY", env)
+        scheme = "https" if "AI_GATEWAY_AUDIENCE" in env else "http"
+        self.assertEqual(env["AI_GATEWAY_BASE_URL"]["value"], scheme + "://litellm.gateway.svc.cluster.local:4000/v1")
+        allowed = {"AI_GATEWAY_BASE_URL"}
+        if scheme == "https":
+            allowed.update({"AI_GATEWAY_AUDIENCE", "AI_GATEWAY_CA_FILE"})
+        self.assertEqual({name for name in env if name.startswith("AI_GATEWAY_")}, allowed)
         for name in ("AI_MEAL_ANALYSIS_MODEL", "AI_MEAL_SUGGESTION_MODEL"):
             self.assertEqual(env[name]["value"], "qwen")
         self.assertEqual(env["AI_PHOTO_MODEL"]["value"], "")
@@ -121,6 +125,58 @@ class IdentityTests(unittest.TestCase):
         self.assertTrue(web["securityContext"]["readOnlyRootFilesystem"])
         self.assertEqual(web["volumeMounts"], [{"name": "tmp", "mountPath": "/tmp"}])
 
+    def test_gateway_bootstrap(self):
+        ensure = runpy.run_path("pipelines/scripts/ensure-gateway-identity.py")["render"]
+        uid = "11111111-2222-3333-4444-555555555555"
+        contract = {"namespace": "gateway", "key_vault_uri": "https://kv-gateway-0123456789.vault.azure.net/"}
+        app = {"id": uid, "appId": uid, "tags": ["ai-labs-gateway-managed"],
+               "signInAudience": "AzureADMyOrg"}
+        cert = {"attributes": {"enabled": True}, "cer": "YWJj",
+                "policy": {"secretProperties": {"contentType": "application/x-pem-file"},
+                           "x509CertificateProperties": {"subjectAlternativeNames": {
+                               "dnsNames": ["litellm.gateway.svc.cluster.local"]}}}}
+        with patch.dict(ensure.__globals__) as env:
+            from unittest.mock import Mock
+            env["az"] = Mock(side_effect=[[], {}, [{"name": "gateway-tls-pem"}], cert])
+            env["graph"] = Mock(side_effect=[{"value": []}, app, None, {"value": []}, {}])
+            first = ensure(contract)
+            docs = list(yaml.safe_load_all(first))
+            self.assertEqual(docs[0]["data"], {"audience": uid})
+            self.assertIn("BEGIN CERTIFICATE", docs[1]["data"]["ca.crt"])
+            app.update(identifierUris=["api://" + uid], api={"requestedAccessTokenVersion": 2},
+                       optionalClaims={"accessToken": [{"name": "idtyp"}]})
+            env["graph"] = Mock(side_effect=[{"value": [app]}, {"value": [app]}])
+            env["az"] = Mock(side_effect=[[{"name": "gateway-tls-pem"}], cert])
+            self.assertEqual(first, ensure(contract))
+            self.assertTrue(all(c.args[0] == "GET" for c in env["graph"].call_args_list))
+
+    def test_gateway_workload_auth(self):
+        import shutil
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "applications"
+            shutil.copytree("gitops/applications", root)
+            for name in ("gateway", "meal-api"):
+                config = root / name / "kustomization.yaml"
+                data = yaml.safe_load(config.read_text())
+                component = "../" + name + "-auth"
+                if component not in data["components"]:
+                    data["components"].append(component)
+                config.write_text(yaml.safe_dump(data))
+            gateway, = [d for d in manifests(root / "gateway") if d["kind"] == "Deployment"
+                        and d["metadata"]["name"] == "litellm"]
+            items = {c["name"]: c for c in gateway["spec"]["template"]["spec"]["containers"]}
+            proxy = items["auth-proxy"]
+            self.assertEqual(items["litellm"]["image"], proxy["image"])
+            self.assertIn("127.0.0.1", items["litellm"]["args"])
+            self.assertFalse(items["litellm"].get("ports"))
+            self.assertNotIn("envFrom", proxy)
+            self.assertEqual(proxy["ports"][0]["name"], "gateway-http")
+            meal, = [d for d in manifests(root / "meal-api") if d["kind"] == "Deployment"]
+            env = {e["name"]: e for e in meal["spec"]["template"]["spec"]["containers"][0]["env"]}
+            self.assertTrue(env["AI_GATEWAY_BASE_URL"]["value"].startswith("https://"))
+            self.assertIn("AI_GATEWAY_AUDIENCE", env)
+
     def test_gateway_secrets(self):
         render = runpy.run_path("pipelines/scripts/render-identities.py")["gateway_provider"]
         provider = yaml.safe_load(render("test-id", "https://kv-gateway-0123456789.vault.azure.net/"))
@@ -132,7 +188,7 @@ class IdentityTests(unittest.TestCase):
                     if d["kind"] == "Deployment" and d["metadata"]["name"] == "litellm"]
         pod = gateway["spec"]["template"]["spec"]
         self.assertEqual(pod["serviceAccountName"], "runtime")
-        app = pod["containers"][0]
+        app, = [c for c in pod["containers"] if c["name"] == "litellm"]
         self.assertTrue(app["securityContext"]["readOnlyRootFilesystem"])
         self.assertEqual(app["envFrom"][0]["secretRef"]["name"], secret["secretName"])
         volume, = [v for v in pod["volumes"] if "csi" in v]

@@ -1,0 +1,48 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: litellm
+spec:
+  template:
+    spec:
+      volumes:
+        - name: gateway-auth
+          csi:
+            driver: secrets-store.csi.k8s.io
+            readOnly: true
+            volumeAttributes: {secretProviderClass: gateway-auth}
+      containers:
+        - name: litellm
+          args: ["--config", "/app/qwen.yaml", "--host", "127.0.0.1", "--port", "4000"]
+          ports:
+            - {containerPort: 4000, $patch: delete}
+          readinessProbe:
+            $patch: replace
+            exec:
+              command: ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health/readiness', timeout=3)"]
+            timeoutSeconds: 5
+            periodSeconds: 10
+        - name: auth-proxy
+          command: ["python", "-m", "uvicorn"]
+          args: ["src.auth_proxy:factory", "--factory", "--host", "0.0.0.0", "--port", "4443",
+                 "--no-access-log", "--no-proxy-headers", "--limit-concurrency", "16",
+                 "--ssl-certfile", "/mnt/customer-keys/gateway-tls-pem",
+                 "--ssl-keyfile", "/mnt/customer-keys/gateway-tls-pem"]
+          env:
+            - {name: ENTRA_TENANT_ID, value: "40bf7642-4a94-438c-bbc1-4e4feeaeda86"}
+            - name: GATEWAY_AUDIENCE
+              valueFrom:
+                configMapKeyRef: {name: gateway-identity, key: audience}
+          ports:
+            - {name: gateway-http, containerPort: 4443}
+          readinessProbe:
+            httpGet: {scheme: HTTPS, path: /health/live, port: gateway-http}
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {cpu: "1", memory: 512Mi}
+          volumeMounts:
+            - {name: gateway-auth, mountPath: /mnt/customer-keys, readOnly: true}

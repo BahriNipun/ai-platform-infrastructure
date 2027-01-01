@@ -120,8 +120,7 @@ The frontend readiness probe checks static files only.
 
 Expect `meal-api deny PASS` from evaluation.
 These checks require a ready API. Readiness checks PostgreSQL. Liveness does not
-depend on PostgreSQL or LiteLLM. The dev Meal API has no server-side gateway credential.
-Supply a customer virtual key per AI request with `X-AI-Gateway-Key`.
+depend on PostgreSQL or LiteLLM. Meal API uses workload identity for gateway calls.
 Qwen handles text analysis and suggestions. Photo forwarding is disabled. Use synthetic data
 only. There is no public ingress or profile authentication.
 
@@ -251,3 +250,34 @@ pwsh -NoProfile -File ./pipelines/validate.ps1
 ```
 
 Python needs the Europe/Amsterdam time zone database. On Windows, install the tzdata package if missing with `python -m pip install tzdata`. The first initialization downloads locked AzureRM 4.64.0 packages. No Azure login, backend, kubeconfig or subscription values are needed.
+
+## Dev gateway identity rollout
+
+The default deployments retain the existing transport until both images, the
+customer registry and TLS trust are ready. Keep the application internal.
+Use this sequence in a dev maintenance window.
+
+1. Merge the platform preparation. Build and promote the gateway and Meal API
+   releases containing workload auth support. Run customer onboarding and confirm
+   the Meal API client ID matches the runtime ServiceAccount annotation.
+2. Run the existing dev infrastructure apply with provisionGatewayIdentity enabled.
+   The sc-dev identity needs permission to manage its own Entra application and
+   service principal and to manage certificates in the gateway vault. The Azure
+   CLI step creates these resources outside Terraform state. Review the identity
+   PR containing only public trust data and audience IDs and wait for Flux.
+3. In a coordinated platform PR append ../gateway-auth under components in
+   gitops/applications/gateway/kustomization.yaml and ../meal-api-auth under
+   components in gitops/applications/meal-api/kustomization.yaml. Confirm both
+   images support this change. The Service keeps port 4000 and switches to HTTPS.
+   This changes the shared listener for all consumers. Migrate remaining callers
+   before cutover. Flux may reconcile these namespaces at different times.
+4. Verify chat through Meal API using workload identity,
+   customer limits and a blocked customer. On failure revert the component
+   additions together. A 401 points to token verification, 403 to customer/model
+   policy and 503 to identity, registry or credential availability.
+
+The dev certificate pins the exact internal DNS name. Schedule replacement
+before the 12-month expiry. Update public trust and restart both workloads
+during certificate changes. CSI refresh alone does not reload Uvicorn TLS or
+the Meal API SSL context. Account for the Entra application and service
+principal separately during platform teardown.

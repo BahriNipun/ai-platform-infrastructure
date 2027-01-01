@@ -6,4 +6,5 @@ resources:
   - database-init.yaml
   - inference-port-forward.yaml
   - gateway-port-forward.yaml
+  - gateway-onboarding.yaml
   - meal-api-port-forward.yaml

@@ -16,6 +16,18 @@ def manifests(layer):
 
 
 class IdentityTests(unittest.TestCase):
+    def test_gateway_onboarding_rbac(self):
+        validate = runpy.run_path("pipelines/scripts/validate-gitops.py")["valid_gateway_onboarding"]
+        variables = yaml.safe_load(Path("environments/dev/variables.yml").read_text())
+        principal = yaml.safe_load(variables["variables"]["infrastructure"])["database_initializer_object_id"]
+        docs = [d for d in manifests("gitops/infrastructure") if d["metadata"]["name"] == "gateway-onboarding"]
+        role, binding = sorted(docs, key=lambda d: d["kind"])
+        self.assertTrue(validate(role, principal))
+        self.assertTrue(validate(binding, principal))
+        self.assertFalse(validate(binding, "other"))
+        role["rules"][1]["resources"] = ["pods/exec"]
+        self.assertFalse(validate(role, principal))
+
     def test_master_key(self):
         ensure = runpy.run_path("pipelines/scripts/ensure-master-key.py")["ensure"]
         contract = {"namespace": "gateway", "key_vault_uri": "https://kv-gateway-0123456789.vault.azure.net/"}

@@ -7,24 +7,26 @@ import yaml
 
 
 TENANTS = {"meal-web", "meal-api", "gateway", "agents", "evaluation", "inference"}
-ROUTES = {
-    ("meal-web", "meal-api", "meal-http"),
-    ("meal-api", "gateway", "gateway-http"),
-    ("agents", "gateway", "gateway-http"),
-    ("evaluation", "gateway", "gateway-http"),
-    ("gateway", "inference", 8080),
-}
+GATEWAY_PORTS = {"litellm": 4443, "platform-acceptance": 8080}
+CALLERS = ("meal-api", "agents", "evaluation")
 
 
-def selector(name):
-    return {"matchLabels": {"app.kubernetes.io/name": name}}
+def selector(name, instance=None):
+    labels = {"app.kubernetes.io/name": name}
+    if instance:
+        labels["app.kubernetes.io/instance"] = instance
+    return {"matchLabels": labels}
 
 
-def peer(namespace, name):
+def peer(namespace, name=None, instance=None):
     return {
         "namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": namespace}},
-        "podSelector": selector(name),
+        "podSelector": selector(name or namespace, instance),
     }
+
+
+def rule(direction, port, *peers):
+    return {direction: list(peers), "ports": [{"protocol": "TCP", "port": port}]}
 
 
 class NetworkTests(unittest.TestCase):
@@ -41,6 +43,7 @@ class NetworkTests(unittest.TestCase):
         names = {"default-deny", "allow-dns", "identity-https",
                  "application-traffic", "allow-platform-metrics"}
         self.assertEqual(set(self.policies), {(ns, name) for ns in TENANTS for name in names}
+                         | {("gateway", name + "-ingress") for name in GATEWAY_PORTS}
                          | {("gateway", "litellm-postgresql"), ("meal-api", "meal-postgresql")})
 
     def test_postgresql(self):
@@ -92,22 +95,35 @@ class NetworkTests(unittest.TestCase):
                     self.assertEqual(destination, {"ipBlock": {"cidr": str(net)}})
 
     def test_exact_routes(self):
-        for direction, field in [("ingress", "from"), ("egress", "to")]:
-            actual = set()
-            for ns in TENANTS:
-                policy = self.policies[ns, "application-traffic"]
-                self.assertEqual(policy["podSelector"], selector("llm" if ns == "inference" else ns))
-                self.assertEqual(policy["policyTypes"], ["Ingress", "Egress"])
-                for rule in policy.get(direction, []):
-                    port, = rule["ports"]
-                    self.assertEqual(port, {"port": port["port"], "protocol": "TCP"})
-                    self.assertTrue(rule[field])
-                    for endpoint in rule[field]:
-                        remote = endpoint["namespaceSelector"]["matchLabels"]["kubernetes.io/metadata.name"]
-                        self.assertEqual(endpoint, peer(remote, "llm" if remote == "inference" else remote))
-                        src, dst = (ns, remote) if field == "to" else (remote, ns)
-                        actual.add((src, dst, port["port"]))
-            self.assertEqual(actual, ROUTES, direction)
+        expected = {ns: {"podSelector": selector("llm" if ns == "inference" else ns),
+                         "policyTypes": ["Ingress", "Egress"]} for ns in TENANTS}
+        expected["meal-web"]["egress"] = [rule("to", "meal-http", peer("meal-api"))]
+        expected["meal-api"]["ingress"] = [rule("from", "meal-http", peer("meal-web"))]
+        expected["gateway"]["policyTypes"] = ["Egress"]
+        expected["gateway"]["egress"] = [rule("to", 8080, peer("inference", "llm"))]
+        expected["inference"]["ingress"] = [rule("from", 8080, peer("gateway"))]
+        for ns in CALLERS:
+            expected[ns]["egress"] = [rule("to", port, peer("gateway", instance=name))
+                                      for name, port in GATEWAY_PORTS.items()]
+        for ns, spec in expected.items():
+            self.assertEqual(self.policies[ns, "application-traffic"], spec, ns)
+        for name, port in GATEWAY_PORTS.items():
+            self.assertEqual(self.policies["gateway", name + "-ingress"], {
+                "podSelector": selector("gateway", name),
+                "policyTypes": ["Ingress"],
+                "ingress": [rule("from", port, *(peer(ns) for ns in CALLERS))]})
+
+    def test_gateway_listeners(self):
+        rendered = subprocess.check_output(["kubectl", "kustomize", "gitops/applications/gateway"])
+        listeners = {}
+        for doc in yaml.safe_load_all(rendered):
+            if doc["kind"] != "Deployment":
+                continue
+            template = doc["spec"]["template"]
+            name = template["metadata"]["labels"]["app.kubernetes.io/instance"]
+            ports = [p["containerPort"] for c in template["spec"]["containers"] for p in c.get("ports", [])]
+            listeners[name], = ports
+        self.assertEqual(listeners, GATEWAY_PORTS)
 
 
 if __name__ == "__main__":

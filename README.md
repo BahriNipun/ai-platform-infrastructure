@@ -163,15 +163,15 @@ The arrows show routes allowed by the [network policies](gitops/policies). The g
 ```mermaid
 flowchart LR
     Web["meal-web"] -->|meal-http| API["meal-api"]
-    API -->|gateway-http| Gateway["gateway"]
+    API -->|TCP 4443 / 8080| Gateway["gateway"]
     API -->|TCP 5432| Meals["meal_coach"]
     Gateway -->|TCP 5432| Proxy["litellm"]
     subgraph Private PostgreSQL Flexible Server
         Meals
         Proxy
     end
-    Agents["agents"] -->|gateway-http| Gateway
-    Eval["evaluation"] -->|gateway-http| Gateway
+    Agents["agents"] -->|TCP 4443 / 8080| Gateway
+    Eval["evaluation"] -->|TCP 4443 / 8080| Gateway
     Gateway -->|TCP 8080| Service["inference / llm"]
     Service --> Server["llama.cpp / Qwen"]
 ```

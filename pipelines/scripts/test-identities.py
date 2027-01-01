@@ -191,9 +191,14 @@ class IdentityTests(unittest.TestCase):
         app, = [c for c in pod["containers"] if c["name"] == "litellm"]
         self.assertTrue(app["securityContext"]["readOnlyRootFilesystem"])
         self.assertEqual(app["envFrom"][0]["secretRef"]["name"], secret["secretName"])
-        volume, = [v for v in pod["volumes"] if "csi" in v]
-        self.assertEqual(volume["csi"]["volumeAttributes"]["secretProviderClass"], provider["metadata"]["name"])
-        self.assertTrue(any(m["name"] == volume["name"] and m["readOnly"] for m in app["volumeMounts"]))
+        providers = {v["name"]: v["csi"]["volumeAttributes"]["secretProviderClass"]
+                     for v in pod["volumes"] if "csi" in v}
+        for container in pod["containers"]:
+            expected = {"litellm": provider["metadata"]["name"], "auth-proxy": "gateway-auth"}
+            mounts = [m for m in container["volumeMounts"] if m["name"] in providers]
+            mount, = mounts
+            self.assertEqual(providers[mount["name"]], expected[container["name"]])
+            self.assertTrue(mount["readOnly"])
 
     def test_retired_checks(self):
         self.assertFalse(manifests("gitops/identity-checks"))

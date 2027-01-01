@@ -6,29 +6,7 @@ spec:
   podSelector:
     matchLabels:
       app.kubernetes.io/name: gateway
-  policyTypes: [Ingress, Egress]
-  ingress:
-    - from:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: meal-api
-          podSelector:
-            matchLabels:
-              app.kubernetes.io/name: meal-api
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: agents
-          podSelector:
-            matchLabels:
-              app.kubernetes.io/name: agents
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: evaluation
-          podSelector:
-            matchLabels:
-              app.kubernetes.io/name: evaluation
-      ports:
-        - {protocol: TCP, port: gateway-http}
+  policyTypes: [Egress]
   egress:
     - to:
         - namespaceSelector:
@@ -55,3 +33,69 @@ spec:
             cidr: 10.40.1.0/27
       ports:
         - {protocol: TCP, port: 5432}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: litellm-ingress
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: gateway
+      app.kubernetes.io/instance: litellm
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: meal-api
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: meal-api
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: agents
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: agents
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: evaluation
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: evaluation
+      ports:
+        - {protocol: TCP, port: 4443}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: platform-acceptance-ingress
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: gateway
+      app.kubernetes.io/instance: platform-acceptance
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: meal-api
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: meal-api
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: agents
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: agents
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: evaluation
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: evaluation
+      ports:
+        - {protocol: TCP, port: 8080}

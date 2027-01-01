@@ -17,3 +17,4 @@ patches:
         value: gateway-http
 components:
   - ../identity
+  - ../gateway-auth

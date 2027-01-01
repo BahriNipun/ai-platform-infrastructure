@@ -261,24 +261,20 @@ Python needs the Europe/Amsterdam time zone database. On Windows, install the tz
 
 ## Dev gateway identity rollout
 
-The default deployments retain the existing transport until both images, the
-customer registry and TLS trust are ready. Keep the application internal.
-Use this sequence in a dev maintenance window.
+The gateway and Meal API enable workload authentication by default through
+the gateway-auth and meal-api-auth Kustomize components. Keep the application
+internal. During bootstrap, pods may wait for identity data and customer keys.
 
-1. Merge the platform preparation. Build and promote the gateway and Meal API
-   releases containing workload auth support. Run customer onboarding and confirm
-   the Meal API client ID matches the runtime ServiceAccount annotation.
-2. Run the existing dev infrastructure apply with provisionGatewayIdentity enabled.
+1. Run the existing dev infrastructure apply with provisionGatewayIdentity enabled.
    The sc-dev identity needs permission to manage its own Entra application and
    service principal and to manage certificates in the gateway vault. The Azure
    CLI step creates these resources outside Terraform state. Review the identity
    PR containing only public trust data and audience IDs and wait for Flux.
-3. In a coordinated platform PR append ../gateway-auth under components in
-   gitops/applications/gateway/kustomization.yaml and ../meal-api-auth under
-   components in gitops/applications/meal-api/kustomization.yaml. Confirm both
-   images support this change. The Service keeps port 4000 and switches to HTTPS.
-   This changes the shared listener for all consumers. Migrate remaining callers
-   before cutover. Flux may reconcile these namespaces at different times.
+2. Promote the gateway image, run customer onboarding and confirm the Meal API
+   client ID matches the runtime ServiceAccount annotation. Promote the Meal API.
+3. Wait for both Flux rollouts. The shared Service accepts HTTPS on port 4000
+   and routes to auth-proxy on 4443. Onboarding forwards directly to the pod's
+   loopback listener on 4000. Check other callers before the first cutover.
 4. Verify chat through Meal API using workload identity,
    customer limits and a blocked customer. On failure revert the component
    additions together. A 401 points to token verification, 403 to customer/model

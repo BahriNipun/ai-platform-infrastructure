@@ -150,6 +150,32 @@ class IdentityTests(unittest.TestCase):
             self.assertEqual(first, ensure(contract))
             self.assertTrue(all(c.args[0] == "GET" for c in env["graph"].call_args_list))
 
+    def check_gateway_rollout_quota(self, deployments):
+        # Normalize the units used by the platform to millicores and MiB.
+        def quantity(resource, value):
+            value = str(value)
+            if resource == "cpu":
+                return int(value[:-1]) if value.endswith("m") else int(value) * 1000
+            if value.endswith("Gi"):
+                return int(value[:-2]) * 1024
+            self.assertTrue(value.endswith("Mi"), value)
+            return int(value[:-2])
+
+        quota, = [d["spec"]["hard"] for d in manifests("gitops/policies/gateway")
+                  if d["kind"] == "ResourceQuota" and d["metadata"]["name"] == "tenant"]
+        self.assertIn("platform-acceptance", [d["metadata"]["name"] for d in deployments])
+        for kind in ("requests", "limits"):
+            for resource in ("cpu", "memory"):
+                key = f"{kind}.{resource}"
+                total = 0
+                for deployment in deployments:
+                    spec = deployment["spec"]
+                    # Each current Deployment has one replica and one rolling-update surge pod.
+                    count = spec.get("replicas", 1) + 1
+                    for container in spec["template"]["spec"]["containers"]:
+                        total += count * quantity(resource, container["resources"][kind][resource])
+                self.assertLessEqual(total, quantity(resource, quota[key]), key)
+
     def test_gateway_workload_auth(self):
         import shutil
         import tempfile
@@ -163,8 +189,9 @@ class IdentityTests(unittest.TestCase):
                 if component not in data["components"]:
                     data["components"].append(component)
                 config.write_text(yaml.safe_dump(data))
-            gateway, = [d for d in manifests(root / "gateway") if d["kind"] == "Deployment"
-                        and d["metadata"]["name"] == "litellm"]
+            deployments = [d for d in manifests(root / "gateway") if d["kind"] == "Deployment"]
+            self.check_gateway_rollout_quota(deployments)
+            gateway, = [d for d in deployments if d["metadata"]["name"] == "litellm"]
             items = {c["name"]: c for c in gateway["spec"]["template"]["spec"]["containers"]}
             proxy = items["auth-proxy"]
             self.assertEqual(items["litellm"]["image"], proxy["image"])

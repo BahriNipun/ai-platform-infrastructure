@@ -4,3 +4,16 @@ namespace: gateway
 resources:
   - ../base
   - traffic.yaml
+# Allow one surge pod each for LiteLLM (including auth-proxy) and platform-acceptance.
+patches:
+  - patch: |-
+      apiVersion: v1
+      kind: ResourceQuota
+      metadata:
+        name: tenant
+      spec:
+        hard:
+          requests.cpu: 500m
+          requests.memory: 1536Mi
+          limits.cpu: 4500m
+          limits.memory: 4Gi

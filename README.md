@@ -196,7 +196,13 @@ The [shared policy base](gitops/policies/base) applies to all six namespaces. Th
 | Namespace | Pods | CPU requests / limits | Memory requests / limits | Ephemeral storage requests / limits |
 | --- | --- | --- | --- | --- |
 | inference | 8 | 1200m / 5 | 3Gi / 5Gi | 12Gi / 24Gi |
+| gateway | 8 | 500m / 4500m | 1536Mi / 4Gi | 2Gi / 4Gi |
 | Each other tenant | 8 | 350m / 2 | 1Gi / 2Gi | 2Gi / 4Gi |
+
+The [gateway overlay](gitops/policies/gateway) allows both one-replica Deployments to
+roll out simultaneously. Two LiteLLM pods with the authentication proxy and two
+acceptance pods request 340m CPU and 1344Mi memory in total. Their combined limits
+are 4200m CPU and 3200Mi memory. Quotas do not reserve node capacity.
 
 The [network isolation contract](docs/network-isolation.md) defines permitted routes, pod labels, named ports and verification steps. External AI providers and model downloads have no dedicated allow rules.
 

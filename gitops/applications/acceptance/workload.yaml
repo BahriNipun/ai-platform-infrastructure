@@ -18,6 +18,11 @@ metadata:
     platform.ai/drift-test: managed
 spec:
   replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
   revisionHistoryLimit: 2
   selector:
     matchLabels:

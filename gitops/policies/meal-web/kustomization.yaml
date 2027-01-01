@@ -4,3 +4,17 @@ namespace: meal-web
 resources:
   - ../base
   - traffic.yaml
+patches:
+  - patch: |-
+      apiVersion: v1
+      kind: ResourceQuota
+      metadata:
+        name: tenant
+      spec:
+        hard:
+          requests.cpu: 100m
+          requests.memory: 256Mi
+          requests.ephemeral-storage: 512Mi
+          limits.cpu: 750m
+          limits.memory: 512Mi
+          limits.ephemeral-storage: 2Gi

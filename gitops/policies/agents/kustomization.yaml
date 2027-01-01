@@ -4,3 +4,17 @@ namespace: agents
 resources:
   - ../base
   - traffic.yaml
+patches:
+  - patch: |-
+      apiVersion: v1
+      kind: ResourceQuota
+      metadata:
+        name: tenant
+      spec:
+        hard:
+          requests.cpu: 100m
+          requests.memory: 256Mi
+          requests.ephemeral-storage: 256Mi
+          limits.cpu: 500m
+          limits.memory: 512Mi
+          limits.ephemeral-storage: 1Gi

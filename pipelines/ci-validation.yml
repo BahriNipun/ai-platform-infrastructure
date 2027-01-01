@@ -27,6 +27,9 @@ stages:
           - bash: python3 pipelines/scripts/test-probe-image.py
             displayName: Test probe image provisioning with simulated ACR responses
 
+          - bash: python3 pipelines/scripts/test-budgets.py
+            displayName: Verify tenant quotas against deployment rollout peaks
+
           - bash: python3 pipelines/scripts/test-network.py
             displayName: Verify tenant isolation and paired traffic rules
 

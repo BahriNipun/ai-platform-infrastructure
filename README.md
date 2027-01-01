@@ -191,12 +191,20 @@ Look for `/tmp/model.gguf: OK`, `inference allow PASS` from gateway. These check
 
 ## Tenant defaults
 
-The [shared policy base](gitops/policies/base) applies to all six namespaces. The [inference overlay](gitops/policies/inference) allows extra space for model storage and rolling updates. These are starting budgets. Check actual node allocatable resources and system reservations before rollout.
+The [shared policy base](gitops/policies/base) supplies container defaults and an eight-pod ceiling per namespace. Each tenant overlay sets its resource budget. Agents and evaluation currently run the same acceptance workload.
 
-| Namespace | Pods | CPU requests / limits | Memory requests / limits | Ephemeral storage requests / limits |
+| Namespace | CPU requests / limits | Memory requests / limits | Ephemeral storage requests / limits | Rollout |
 | --- | --- | --- | --- | --- |
-| inference | 8 | 1200m / 5 | 3Gi / 5Gi | 12Gi / 24Gi |
-| Each other tenant | 8 | 350m / 2 | 1Gi / 2Gi | 2Gi / 4Gi |
+| inference | 1200m / 5 | 3Gi / 5Gi | 12Gi / 24Gi | Recreate |
+| gateway | 500m / 4500m | 1536Mi / 4Gi | 2Gi / 4Gi | RollingUpdate |
+| meal-api | 300m / 2500m | 768Mi / 2Gi | 512Mi / 2Gi | RollingUpdate |
+| meal-web | 100m / 750m | 256Mi / 512Mi | 512Mi / 2Gi | RollingUpdate |
+| agents | 100m / 500m | 256Mi / 512Mi | 256Mi / 1Gi | RollingUpdate |
+| evaluation | 100m / 500m | 256Mi / 512Mi | 256Mi / 1Gi | RollingUpdate |
+
+Rolling updates allow one surge pod per Deployment and keep the previous replica until the replacement is available. Inference stops the old server before loading new weights. Expect a gap in AI availability during that update.
+
+Run `python pipelines/scripts/test-budgets.py` from the repository root to check the rendered quotas. CI includes one active Meal Web replica, the optional authentication proxy and simultaneous acceptance probe updates. The calculation covers the desired revision and its surge. Check for larger previous revisions, terminating pods, jobs, system reservations and actual node allocatable capacity before rollout. Namespace quotas do not reserve node capacity.
 
 The [network isolation contract](docs/network-isolation.md) defines permitted routes, pod labels, named ports and verification steps. External AI providers and model downloads have no dedicated allow rules.
 

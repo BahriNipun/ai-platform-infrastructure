@@ -163,8 +163,8 @@ class IdentityTests(unittest.TestCase):
                 if component not in data["components"]:
                     data["components"].append(component)
                 config.write_text(yaml.safe_dump(data))
-            gateway, = [d for d in manifests(root / "gateway") if d["kind"] == "Deployment"
-                        and d["metadata"]["name"] == "litellm"]
+            deployments = [d for d in manifests(root / "gateway") if d["kind"] == "Deployment"]
+            gateway, = [d for d in deployments if d["metadata"]["name"] == "litellm"]
             items = {c["name"]: c for c in gateway["spec"]["template"]["spec"]["containers"]}
             proxy = items["auth-proxy"]
             self.assertEqual(items["litellm"]["image"], proxy["image"])

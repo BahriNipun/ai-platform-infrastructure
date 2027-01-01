@@ -70,8 +70,8 @@ A newly provisioned server starts running immediately.
 
 1. Confirm Microsoft.DBforPostgreSQL registration and B1ms availability in
    North Europe. Grant sc-dev the required Flexible Server management and
-   power operations, subnet delegation, private DNS zone and link operations,
-   and secret management on the gateway and meal-api vaults. The runtime keeps read access.
+   power operations, subnet delegation, and private DNS zone and link operations.
+   Terraform grants sc-dev secret management on the [gateway and meal-api vaults](setup.md#prepare-privileged-access). The runtime keeps read access.
 2. Set protected secret variables on terraform-infra for POSTGRES_ADMIN_PASSWORD
    (20+ characters meeting Azure password rules), LITELLM_DB_PASSWORD and MEAL_DB_PASSWORD.
    Use distinct random application passwords of 32–100 letters, digits, underscores

@@ -1,6 +1,10 @@
 locals {
   workloads       = toset(local.env.namespaces)
   service_account = "runtime"
+
+  # sc-dev also initializes the databases. Use the service principal object ID.
+  deployment_principal_id = local.env.database_initializer_object_id
+  role_definitions        = "/subscriptions/${local.env.azure.subscription_id}/providers/Microsoft.Authorization/roleDefinitions"
 }
 
 resource "azurerm_user_assigned_identity" "runtime" {
@@ -41,4 +45,20 @@ resource "azurerm_role_assignment" "runtime_secrets" {
   role_definition_name = "Key Vault Secrets User"
   principal_id         = each.value.principal_id
   principal_type       = "ServicePrincipal"
+}
+
+resource "azurerm_role_assignment" "deployment_secrets" {
+  for_each = toset(["gateway", "meal-api"])
+
+  scope              = azurerm_key_vault.workload[each.key].id
+  role_definition_id = "${local.role_definitions}/b86a8fe4-44ce-4948-aee5-eccb2c155cd7" # Key Vault Secrets Officer
+  principal_id       = local.deployment_principal_id
+  principal_type     = "ServicePrincipal"
+}
+
+resource "azurerm_role_assignment" "gateway_certificates" {
+  scope              = azurerm_key_vault.workload["gateway"].id
+  role_definition_id = "${local.role_definitions}/a4417e6f-fecd-4de8-b567-7b0420556985" # Key Vault Certificates Officer
+  principal_id       = local.deployment_principal_id
+  principal_type     = "ServicePrincipal"
 }

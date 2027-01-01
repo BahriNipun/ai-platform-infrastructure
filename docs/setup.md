@@ -53,6 +53,13 @@ Grant these permissions to the same sc-dev principal. Each row describes which o
 | Infrastructure | Subscription Reader for inventory, Contributor on the dev group, Storage Blob Data Contributor on the tfstate container. Limit Role Based Access Control Administrator delegation on the dev group to Network Contributor, Managed Identity Operator, AcrPull and Key Vault Secrets User for service principals. Restrict the last role to runtime identities on their respective vaults. Register `Microsoft.KeyVault` before provisioning. |
 | Lifecycle | Dev group Contributor already permits AKS read, start and stop. Assign Storage Blob Data Contributor on the session container after removing broad bootstrap access. |
 
+Terraform assigns sc-dev **Key Vault Secrets Officer** on the gateway and meal-api vaults
+and **Key Vault Certificates Officer** on the gateway vault. Allow the Terraform principal
+to create and delete these assignments for its own object ID only at the corresponding
+vault scopes when restricting RBAC delegation. Runtime identities retain Key Vault Secrets User.
+Existing inherited grants remain effective until separately removed. If a new grant has not
+propagated and Key Vault returns 403, verify the assignment and retry after propagation.
+
 For cluster-wide namespace visibility, also allow sc-dev to assign and remove Azure Kubernetes Service RBAC Reader on the dev AKS cluster for only the user object IDs in `aks_reader_user_object_ids`. Keep this delegation separate from the service principal grants. After apply, verify with `kubectl auth can-i list namespaces` as the configured user.
 
 Flux grants the named Entra user permission to forward any pod port in [inference](../gitops/infrastructure/inference-port-forward.yaml) and [gateway](../gitops/infrastructure/gateway-port-forward.yaml). Existing Reader access provides service and pod discovery. Verify with `kubectl --context aks-ai-labs-dev auth can-i create pods --subresource=portforward -n gateway`. Expect `yes` for gateway and inference and `no` for meal-web. Review changes to the username alongside the GitOps validator. To revoke access, set the binding's subjects to an empty list and update the validator before merging. Verify denial before deleting the manifests because infrastructure pruning is disabled.

@@ -38,6 +38,8 @@ variable "litellm_db_password" {
 }
 
 resource "azurerm_key_vault_secret" "litellm_database_url" {
+  depends_on = [azurerm_role_assignment.deployment_secrets["gateway"]]
+
   name             = "litellm-database-url"
   key_vault_id     = azurerm_key_vault.workload["gateway"].id
   value_wo         = "postgresql://litellm:${var.litellm_db_password}@${module.postgresql.server_host}:5432/litellm?sslmode=require"
@@ -59,6 +61,8 @@ variable "meal_db_password" {
 }
 
 resource "azurerm_key_vault_secret" "meal_database_url" {
+  depends_on = [azurerm_role_assignment.deployment_secrets["meal-api"]]
+
   name             = "meal-database-url"
   key_vault_id     = azurerm_key_vault.workload["meal-api"].id
   value_wo         = "postgresql+psycopg://meal_api:${var.meal_db_password}@${module.postgresql.server_host}:5432/meal_coach?sslmode=verify-full&sslrootcert=/etc/ssl/certs/ca-certificates.crt"
@@ -69,6 +73,6 @@ resource "azurerm_key_vault_secret" "meal_database_url" {
 resource "azurerm_role_assignment" "database_initializer" {
   scope                = "${module.platform.cluster_id}/namespaces/database-init"
   role_definition_name = "Azure Kubernetes Service RBAC Writer"
-  principal_id         = local.env.database_initializer_object_id
+  principal_id         = local.deployment_principal_id
   principal_type       = "ServicePrincipal"
 }

@@ -54,27 +54,27 @@ def baseline():
 
 
 def deployment_name(ns):
-    return {"inference": "llm", "meal-api": "meal-api"}.get(ns, NAME)
+    return {"inference": "llm", "meal-api": "meal-api", "meal-web": "meal-web"}.get(ns, NAME)
 
 
 def verify(version):
     baseline()
     for ns in TENANTS:
         deploy = get(ns, "deployment", deployment_name(ns))
-        if ns == "meal-api":
-            require(deploy["spec"].get("replicas", 1) > 0, "meal-api: scaled to zero, cannot verify live traffic")
+        if ns in ("meal-api", "meal-web"):
+            require(deploy["spec"].get("replicas", 1) > 0, f"{ns}: scaled to zero, cannot verify live traffic")
         status = deploy["status"]
         require(status.get("observedGeneration") == deploy["metadata"]["generation"]
                 and status.get("availableReplicas") == status.get("updatedReplicas") == 1,
                 f"{ns}: rollout incomplete")
         selector = "app=llm" if ns == "inference" else LABEL
-        if ns == "meal-api":
-            selector = "app.kubernetes.io/instance=meal-api"
+        if ns in ("meal-api", "meal-web"):
+            selector = f"app.kubernetes.io/instance={ns}"
         pods = get(ns, "pods", "-l", selector)["items"]
         require(len(pods) == 1, f"{ns}: expected one pod")
         pod = pods[0]
-        if ns in ("inference", "meal-api"):
-            container_name = "server" if ns == "inference" else "meal-api"
+        if ns in ("inference", "meal-api", "meal-web"):
+            container_name = "server" if ns == "inference" else ns
             server = next(c for c in pod["status"]["containerStatuses"] if c["name"] == container_name)
             require(server["ready"] and server["imageID"], f"{ns}: server is not ready")
             print(ns, "PASS", server["imageID"])

@@ -100,6 +100,27 @@ class IdentityTests(unittest.TestCase):
             self.assertEqual(env[name]["value"], "qwen")
         self.assertEqual(env["AI_PHOTO_MODEL"]["value"], "")
 
+    def test_meal_web(self):
+        deployment, service = sorted(manifests("gitops/applications/meal-web"), key=lambda d: d["kind"])
+        spec = deployment["spec"]
+        template = spec["template"]
+        pod = template["spec"]
+        web, = pod["containers"]
+        self.assertEqual(web["name"], "meal-web")
+        if web["image"] == "acrnipunailabsdev.azurecr.io/meal/meal-web:pending-release":
+            self.assertEqual(spec["replicas"], 0)
+        else:
+            self.assertRegex(web["image"], r"^acrnipunailabsdev\.azurecr\.io/meal/meal-web@sha256:[0-9a-f]{64}$")
+        self.assertEqual(service["spec"]["type"], "ClusterIP")
+        self.assertEqual(service["spec"]["selector"], spec["selector"]["matchLabels"])
+        self.assertTrue(service["spec"]["selector"].items() <= template["metadata"]["labels"].items())
+        self.assertEqual(service["spec"]["ports"][0]["targetPort"], web["ports"][0]["name"])
+        self.assertEqual(web["ports"][0]["containerPort"], 8080)
+        self.assertEqual(web["env"], [{"name": "MEAL_API_UPSTREAM", "value": "meal-api.meal-api.svc.cluster.local:8080"}])
+        self.assertEqual(web["readinessProbe"]["httpGet"]["path"], "/health/ready")
+        self.assertTrue(web["securityContext"]["readOnlyRootFilesystem"])
+        self.assertEqual(web["volumeMounts"], [{"name": "tmp", "mountPath": "/tmp"}])
+
     def test_gateway_secrets(self):
         render = runpy.run_path("pipelines/scripts/render-identities.py")["gateway_provider"]
         provider = yaml.safe_load(render("test-id", "https://kv-gateway-0123456789.vault.azure.net/"))

@@ -107,11 +107,18 @@ while the Deployment is at zero replicas.
 ```powershell
 kubectl --context aks-ai-labs-dev -n meal-api rollout status deployment/meal-api --timeout=5m
 kubectl --context aks-ai-labs-dev -n meal-api get endpointslice -l kubernetes.io/service-name=meal-api
-kubectl --context aks-ai-labs-dev -n meal-web logs deployment/platform-acceptance -c probe --tail=10
+kubectl --context aks-ai-labs-dev -n meal-web get deployment meal-web
 kubectl --context aks-ai-labs-dev -n evaluation logs deployment/platform-acceptance -c probe --tail=10
 ```
 
-Expect `meal-api allow PASS` from meal-web and `meal-api deny PASS` from evaluation.
+Flux reconciles the private Meal Web Service and Deployment from `gitops/applications/meal-web`.
+The first release replaces `:pending-release` with the verified `MEAL_WEB_IMAGE` digest from
+`dev-image-digests/images.env` and sets replicas to 1. Until then live acceptance
+reports the inactive workload. After activation verify the rollout and test
+`/health/ready` and `/api/users` through an authorized port-forward to service/meal-web on 8080.
+The frontend readiness probe checks static files only.
+
+Expect `meal-api deny PASS` from evaluation.
 These checks require a ready API. Readiness checks PostgreSQL. Liveness does not
 depend on PostgreSQL or LiteLLM. The dev Meal API has no server-side gateway credential.
 Supply a customer virtual key per AI request with `X-AI-Gateway-Key`.
@@ -167,10 +174,10 @@ kubectl -n inference rollout status deployment/llm --timeout=5m
 kubectl -n inference get endpointslice -l kubernetes.io/service-name=llm
 kubectl -n inference logs deployment/llm -c install-approved
 kubectl -n gateway logs deployment/platform-acceptance -c probe --tail=10
-kubectl -n meal-web logs deployment/platform-acceptance -c probe --tail=10
+kubectl -n meal-web get deployment meal-web
 ```
 
-Look for `/tmp/model.gguf: OK`, `inference allow PASS` from gateway and `inference deny PASS` from meal-web. These checks cover model integrity, health and network isolation. Use the [inference smoke test](https://github.com/BahriNipun/kubernetes-ai-inference/blob/main/smoke.ps1) with an explicit AKS context and kubeconfig to test chat generation. It requires port-forward permission in `inference`.
+Look for `/tmp/model.gguf: OK`, `inference allow PASS` from gateway. These checks cover model integrity, health and network isolation. Use the [inference smoke test](https://github.com/BahriNipun/kubernetes-ai-inference/blob/main/smoke.ps1) with an explicit AKS context and kubeconfig to test chat generation. It requires port-forward permission in `inference`.
 
 ## Tenant defaults
 

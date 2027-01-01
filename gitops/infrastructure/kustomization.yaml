@@ -9,3 +9,4 @@ resources:
   - gateway-onboarding.yaml
   - meal-api-port-forward.yaml
   - meal-web-port-forward.yaml
+  - gateway-identity.yaml
